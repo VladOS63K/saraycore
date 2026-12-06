@@ -1,0 +1,30 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "org.raspizdai.saraycore.oc.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MixinSettings",
+    "MixinCase",
+    "MixinCaseBlock",
+    "MixinBlockEntityType",
+    "MixinInventorySlots",
+    "MixinInternetCardRead",
+    "MixinHTTPRequestRead",
+    "MixinRaid",
+    "MixinRaidData",
+    "MixinTapeDriveAccessor",
+    "MixinTapeDrive",
+    "MixinTapeData",
+    "MixinContentVisibility",
+    "MixinDriverAudioCard",
+    "MixinColoredAudioBlocksBE",
+    "MixinColoredAudioCable",
+    "MixinSimpleBlockDye"
+  ],
+  "client": [
+    "MixinRaidRenderer",
+    "MixinTapeDriveGui",
+    "MixinAudioSession"
+  ]
+}

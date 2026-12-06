@@ -1,0 +1,28 @@
+{
+  "itemGroup.saraycore": "SarayCore Tab",
+  "block.saraycore.example_block": "Example Block",
+  "item.saraycore.example_item": "Example Item",
+
+  "block.saraycore.case_max": "Computer Case (Max)",
+  "block.saraycore.raid_t2": "RAID (Tier 2)",
+  "oc:container.raid_t2": "RAID (Tier 2)",
+  "tooltip.saraycore.raid_t2.0": "Allows combining six hard drives",
+  "tooltip.saraycore.raid_t2.1": "into one larger shared file system.",
+  "tooltip.saraycore.case_max.0": "Creative-tier computer case: max slots,",
+  "tooltip.saraycore.case_max.1": "max component tiers. No free power.",
+  "tooltip.saraycore.internet_card_t4.0": "Faster internet card with tripled",
+  "tooltip.saraycore.internet_card_t4.1": "download buffer (maxReadBuffer x3).",
+  "gui.saraycore.raid_t2.warning.0": "Removing / reinserting disks",
+  "gui.saraycore.raid_t2.warning.1": "wipes EVERYTHING on the RAID",
+  "chat.saraycore.raid_t2.confirm_pull": "Pull out the disk again to proceed",
+
+  "item.saraycore.internet_card_t4": "Internet Card (Tier 4)",
+
+  "saraycore.configuration.title": "SarayCore Configs",
+  "saraycore.configuration.section.saraycore.common.toml": "SarayCore Configs",
+  "saraycore.configuration.section.saraycore.common.toml.title": "SarayCore Configs",
+  "saraycore.configuration.items": "Item List",
+  "saraycore.configuration.logDirtBlock": "Log Dirt Block",
+  "saraycore.configuration.magicNumberIntroduction": "Magic Number Text",
+  "saraycore.configuration.magicNumber": "Magic Number"
+}

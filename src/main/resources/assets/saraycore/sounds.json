@@ -1,0 +1,17 @@
+{
+  "tape_insert": {
+    "sounds": [
+      "saraycore:tape_insert"
+    ]
+  },
+  "tape_eject": {
+    "sounds": [
+      "saraycore:tape_eject"
+    ]
+  },
+  "tape_rewind": {
+    "sounds": [
+      "saraycore:tape_rewind"
+    ]
+  }
+}

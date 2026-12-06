@@ -1,0 +1,28 @@
+{
+  "itemGroup.saraycore": "Вкладка SarayCore",
+  "block.saraycore.example_block": "Пример блока",
+  "item.saraycore.example_item": "Пример предмета",
+
+  "block.saraycore.case_max": "Корпус компьютера (макс.)",
+  "block.saraycore.raid_t2": "RAID (2-й уровень)",
+  "oc:container.raid_t2": "RAID (2-й уровень)",
+  "tooltip.saraycore.raid_t2.0": "Позволяет объединить шесть жёстких дисков",
+  "tooltip.saraycore.raid_t2.1": "в одну большую общую файловую систему.",
+  "tooltip.saraycore.case_max.0": "Корпус максимального уровня: максимум слотов,",
+  "tooltip.saraycore.case_max.1": "максимум уровней компонентов. Без энергии.",
+  "tooltip.saraycore.internet_card_t4.0": "Ускоренная интернет-карта с утроенным",
+  "tooltip.saraycore.internet_card_t4.1": "буфером загрузки (maxReadBuffer x3).",
+  "gui.saraycore.raid_t2.warning.0": "Извлечение / установка дисков",
+  "gui.saraycore.raid_t2.warning.1": "стирает ВСЁ на RAID",
+  "chat.saraycore.raid_t2.confirm_pull": "Вытащите диск ещё раз для подтверждения",
+
+  "item.saraycore.internet_card_t4": "Интернет-карта (4-й уровень)",
+
+  "saraycore.configuration.title": "Настройки SarayCore",
+  "saraycore.configuration.section.saraycore.common.toml": "Настройки SarayCore",
+  "saraycore.configuration.section.saraycore.common.toml.title": "Настройки SarayCore",
+  "saraycore.configuration.items": "Список предметов",
+  "saraycore.configuration.logDirtBlock": "Логировать блок земли",
+  "saraycore.configuration.magicNumberIntroduction": "Текст магического числа",
+  "saraycore.configuration.magicNumber": "Магическое число"
+}

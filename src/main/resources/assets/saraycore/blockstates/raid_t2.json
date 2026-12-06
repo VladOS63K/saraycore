@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "saraycore:block/raid_t2",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "saraycore:block/raid_t2"
+    },
+    "facing=south": {
+      "model": "saraycore:block/raid_t2",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "saraycore:block/raid_t2",
+      "y": 270
+    }
+  }
+}

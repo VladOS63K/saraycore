@@ -1,0 +1,8 @@
+{
+    "parent": "saraycore:block/case_max",
+    "textures": {
+        "east": "saraycore:block/case_max_side_running",
+        "west": "saraycore:block/case_max_side_running",
+        "south": "saraycore:block/case_max_back_running"
+    }
+}

@@ -1,0 +1,44 @@
+# SarayCore — agent notes
+
+Minecraft 1.21.1 / NeoForge 21.1 mod. Optional deep integration with
+OpenComputers (dev.429, shaded Scala under `li.cil.oc.internal.scalalib.*`)
+lives in `src/main/java/org/raspizdai/saraycore/oc/`.
+
+## Conventions
+
+- Versioning: `MAJOR.MINOR.PATCH` in `gradle.properties` (`mod_version`),
+  omit trailing `.0`. Bump on every update. `./gradlew build` archives the
+  jar into `releases/` via the `archiveRelease` task — keep old versions.
+- The user tests in-game manually. Do NOT run the Minecraft client; prefer
+  headless verification (GameTest) and keep timeouts short.
+- All OC-targeting mixins use `remap = false` (no refmap), including
+  `@Shadow`/`@Inject` members — mixin 0.16.4 fails validation otherwise.
+- `@EventBusSubscriber` default bus is GAME. Mod-bus events
+  (`RegisterCapabilitiesEvent`, `RegisterPayloadHandlersEvent`, ...) need
+  `bus = EventBusSubscriber.Bus.MOD`. Payload handlers touching client code
+  must live in a `value = Dist.CLIENT` subscriber.
+
+## Headless verification
+
+- `./gradlew runGameTestServer --no-daemon` runs the GameTest suite (exit 0
+  = pass). Tests: `org.raspizdai.saraycore.oc.gametest.*`.
+- GameTest structure templates: gzipped NBT at
+  `src/main/resources/data/saraycore/structure/<lowercaseclassname>.<template>.nbt`
+  (NeoForge prefixes the template with the test class name; 1.21.1 uses the
+  singular `structure/` datapack folder).
+
+## Hard-won OC facts
+
+- `BlockEntityType.create` is used on chunk load; `EntityBlock.newBlockEntity`
+  only on fresh placement. OC-types reused by SarayCore blocks need
+  `MixinBlockEntityType` (isValid + create dispatch).
+- NeoForge `RegisterCapabilitiesEvent.registerBlockEntity` expands
+  `BlockEntityType.getValidBlocks()` AT REGISTRATION TIME and keys providers
+  by Block. Blocks validated onto OC types by mixin (raid_t2, max_case)
+  therefore inherit NO capabilities; register them per Block in
+  `SarayCoreOCCapabilities` — without this the RAID fs node never joins any
+  network (analyzer shows "0/0 energy", OS never sees the RAID).
+- Tape audio is streamed from the drive BE itself (`TapeAudioStream` +
+  `MixinTapeDrive`), not via `AudioRouter.outputs` (audio card is removed,
+  so that list is empty). Seek (rewind/forward) sound = client-side loop
+  driven by `SarayCorePackets.TapeSeek` packets on server state transitions.
