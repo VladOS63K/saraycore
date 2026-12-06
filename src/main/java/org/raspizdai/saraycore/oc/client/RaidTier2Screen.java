@@ -15,10 +15,10 @@ import org.raspizdai.saraycore.oc.menu.RaidTier2Menu;
  * 6 HDD slot wells sit in two rows inside the original top section (row 1 at
  * texture y&nbsp;23..38, row 2 at 50..65), and the player inventory stays at
  * the original position (y&nbsp;=&nbsp;84). {@code renderBg} also draws a
- * half-scale dark-red wipe warning right under the disk wells;
- * {@code inventoryLabelY} is nudged from 72 to 77 to make room for it.
- * {@link AbstractContainerScreen#render} handles the rest (labels, slots,
- * tooltips).</p>
+ * half-scale dark-red wipe warning in the band between the disk wells and the
+ * player inventory; that band is also where vanilla puts the "Inventory"
+ * label, so {@link #renderLabels} draws the window title only.
+ * {@link AbstractContainerScreen#render} handles the rest (slots, tooltips).</p>
  */
 public class RaidTier2Screen extends AbstractContainerScreen<RaidTier2Menu> {
 
@@ -28,6 +28,9 @@ public class RaidTier2Screen extends AbstractContainerScreen<RaidTier2Menu> {
     /** Dark red, same tone as OC's raid warning ("§4..."). */
     private static final int WARNING_COLOR = 0xAA0000;
 
+    /** Vanilla's label colour (0x404040), used for the window title. */
+    private static final int LABEL_COLOR = 0x404040;
+
     private static final Component WARNING_0 = Component.translatable("gui.saraycore.raid_t2.warning.0");
     private static final Component WARNING_1 = Component.translatable("gui.saraycore.raid_t2.warning.1");
 
@@ -35,11 +38,22 @@ public class RaidTier2Screen extends AbstractContainerScreen<RaidTier2Menu> {
         super(menu, playerInventory, title);
         this.imageWidth = 176;
         this.imageHeight = 166;
-        // The two half-scale warning lines sit in the gap between the HDD
-        // wells (bottom edge y=67) and the player inventory (y=84). Pushing
-        // the "Inventory" label off-screen avoids it overlapping the warning;
-        // the slots themselves are positioned independently and stay put.
-        this.inventoryLabelY = -100;
+        // The player inventory stays at its original y=84; only the "Inventory"
+        // label is dropped (see renderLabels) so it cannot collide with the
+        // wipe warning drawn in the same band.
+    }
+
+    /**
+     * Draws the window title only.
+     *
+     * <p>The player inventory label sits at y=72 by default, which is exactly
+     * where the second warning line is drawn. A negative
+     * {@code inventoryLabelY} does not hide it either: labels are not clipped
+     * to the window, so it renders above the GUI over the game world.</p>
+     */
+    @Override
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, LABEL_COLOR, false);
     }
 
     @Override

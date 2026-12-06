@@ -11,7 +11,6 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.minecraft.resources.ResourceLocation;
 import org.raspizdai.saraycore.SarayCore;
 import org.raspizdai.saraycore.oc.driver.DriverInternetCardTier4;
-import org.raspizdai.saraycore.oc.driver.ExampleComponentDriver;
 import org.raspizdai.saraycore.oc.init.SarayCoreOCBlocks;
 import org.raspizdai.saraycore.oc.init.SarayCoreOCItems;
 import org.raspizdai.saraycore.oc.init.SarayCoreOCMenuTypes;
@@ -49,10 +48,6 @@ public final class SarayCoreOC {
             return;
         }
         event.enqueueWork(() -> {
-            // Register our custom item driver -> makes SarayCore's example item
-            // act as an OC upgrade component exposing the "example" component.
-            Driver.add(new ExampleComponentDriver());
-
             // Tier 4 Internet Card driver -> 3× read speed.
             Driver.add(new DriverInternetCardTier4());
 

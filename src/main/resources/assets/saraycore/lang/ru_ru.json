@@ -1,7 +1,5 @@
 {
-  "itemGroup.saraycore": "Вкладка SarayCore",
-  "block.saraycore.example_block": "Пример блока",
-  "item.saraycore.example_item": "Пример предмета",
+  "itemGroup.saraycore": "SarayCore",
 
   "block.saraycore.case_max": "Корпус компьютера (макс.)",
   "block.saraycore.raid_t2": "RAID (2-й уровень)",

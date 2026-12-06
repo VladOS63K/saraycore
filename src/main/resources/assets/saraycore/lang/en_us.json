@@ -1,7 +1,5 @@
 {
-  "itemGroup.saraycore": "SarayCore Tab",
-  "block.saraycore.example_block": "Example Block",
-  "item.saraycore.example_item": "Example Item",
+  "itemGroup.saraycore": "SarayCore",
 
   "block.saraycore.case_max": "Computer Case (Max)",
   "block.saraycore.raid_t2": "RAID (Tier 2)",
