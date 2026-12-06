@@ -5,7 +5,9 @@ import org.raspizdai.saraycore.oc.component.InternetCardTier4;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -13,7 +15,6 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Re-implements {@code HTTPRequest.read} to block until data is available,
@@ -28,16 +29,27 @@ import java.util.concurrent.TimeUnit;
  * {@code read} triggers {@code readMore} but returns {@code 0} bytes
  * immediately. A tight Lua read loop then spins on empty results and is
  * killed by "too long without yielding" after the very first queued chunk.
- * This overwrite keeps {@code readMore} async but, after triggering it,
+ * This injection keeps {@code readMore} async but, after triggering it,
  * <b>blocks on {@code reader.get()}</b> so {@code read} only returns once
  * the chunk has actually been read into the queue. Blocking in Java does
  * not advance the Lua instruction counter, so the yield budget is not
  * consumed while waiting on the network.</p>
  *
+ * <p>This must be an {@code @Inject} into {@code HEAD} rather than an
+ * {@code @Overwrite}: Mixin's overwrite path drops the target method and adds
+ * the mixin's method in its place, taking the target's annotations with it.
+ * OC exposes a component's Lua API purely from the {@code @Callback}
+ * annotations on its methods, so an {@code @Overwrite} of {@code read} silently
+ * removed {@code read} from the card's Lua API — {@code req.read(2048)} failed
+ * with "attempt to call a nil value (field 'read')" while the untouched
+ * {@code finishConnect}/{@code response} kept working. Injecting at the head
+ * and cancelling leaves the annotated original in place and only swaps the
+ * body's behaviour.</p>
+ *
  * <p>Also folds in the Tier-4 internet-card read-buffer boost (3x
  * {@code maxReadBuffer}), previously done via {@code @ModifyArg} on this
  * same method in {@link MixinInternetCardRead} — which is now narrowed to
- * {@code TCPSocket} only to avoid an {@code @Overwrite}/{@code @ModifyArg}
+ * {@code TCPSocket} only to avoid an {@code @Inject}/{@code @ModifyArg}
  * conflict on {@code read}.</p>
  *
  * <p>Field/method access uses {@code @Shadow} for the structural private
@@ -65,7 +77,7 @@ public abstract class MixinHTTPRequestRead {
     private Boolean saraycore$isT4Card;
 
     @Unique
-    private static boolean saraycore$loggedOverwrite;
+    private static boolean saraycore$loggedInjection;
 
     @Unique
     private ConcurrentLinkedQueue<Object> saraycore$queue() {
@@ -102,8 +114,9 @@ public abstract class MixinHTTPRequestRead {
     @Unique
     private static Field saraycore$queueField;
 
-    @Overwrite(remap = false)
-    public synchronized Object[] read(li.cil.oc.api.machine.Context context, li.cil.oc.api.machine.Arguments args) {
+    @Inject(method = "read", at = @At("HEAD"), cancellable = true, remap = false)
+    private void saraycore$read(li.cil.oc.api.machine.Context context, li.cil.oc.api.machine.Arguments args,
+            CallbackInfoReturnable<Object[]> cir) {
         int maxReadBuffer = li.cil.oc.Settings.get().maxReadBuffer();
         int requested = args.optInteger(0, Integer.MAX_VALUE);
         int n = Math.min(maxReadBuffer, Math.max(0, requested));
@@ -112,10 +125,10 @@ public abstract class MixinHTTPRequestRead {
         if (isT4 == null) {
             isT4 = saraycore$detectTier4Card();
             saraycore$isT4Card = isT4;
-            if (!saraycore$loggedOverwrite) {
-                saraycore$loggedOverwrite = true;
+            if (!saraycore$loggedInjection) {
+                saraycore$loggedInjection = true;
                 SarayCore.LOGGER.info(
-                        "[SarayCore] MixinHTTPRequestRead @Overwrite active; T4 detected={}, maxReadBuffer {} -> {}",
+                        "[SarayCore] MixinHTTPRequestRead @Inject active; T4 detected={}, maxReadBuffer {} -> {}",
                         isT4, n, isT4 ? n * 3 : n);
             }
         }
@@ -124,13 +137,15 @@ public abstract class MixinHTTPRequestRead {
         }
 
         if (!checkResponse()) {
-            return new Object[]{new byte[0]};
+            cir.setReturnValue(new Object[]{new byte[0]});
+            return;
         }
 
         ConcurrentLinkedQueue<Object> queue = saraycore$queue();
         if (eof() && queue.isEmpty()) {
             // No more data: return nil (empty vararg) so Lua `until not bytes` ends.
-            return new Object[0];
+            cir.setReturnValue(new Object[0]);
+            return;
         }
 
         ByteBuffer buffer = ByteBuffer.allocate(n);
@@ -145,14 +160,21 @@ public abstract class MixinHTTPRequestRead {
             if (r != null) {
                 try {
                     r.get();
-                } catch (Exception ignored) {
-                    // Cancellation/execution failure — surface as EOF/empty below.
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    cir.setReturnValue(new Object[0]);
+                    return;
+                } catch (java.util.concurrent.ExecutionException e) {
+                    // The background read failed (connection reset, timeout, ...).
+                    // Rethrow so the machine reports it to Lua instead of looping
+                    // forever on a reader that instantly fails every retry.
+                    throw new RuntimeException("failed to read HTTP response", e.getCause());
                 }
             }
             read = saraycore$drain(queue, buffer, n);
         }
 
-        return new Object[]{Arrays.copyOf(buffer.array(), read)};
+        cir.setReturnValue(new Object[]{Arrays.copyOf(buffer.array(), read)});
     }
 
     @Unique

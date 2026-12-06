@@ -16,6 +16,13 @@ lives in `src/main/java/org/raspizdai/saraycore/oc/`.
   mix into). Without it every `li.cil.oc.*` import fails to compile.
 - All OC-targeting mixins use `remap = false` (no refmap), including
   `@Shadow`/`@Inject` members — mixin 0.16.4 fails validation otherwise.
+- Never `@Overwrite` an OC method that carries `@Callback`. Mixin's overwrite
+  path removes the target method and adds the mixin's one in its place, so the
+  annotation disappears with it; OC builds the component's Lua API solely from
+  `@Callback` methods (`Callbacks.staticAnalyze`). That is how
+  `HTTPRequest.read` fell out of the internet card's Lua API and `req.read()`
+  died with "attempt to call a nil value (field 'read')". Inject at
+  `HEAD` + `cancellable = true` and `setReturnValue(...)` instead.
 - `@EventBusSubscriber` default bus is GAME. Mod-bus events
   (`RegisterCapabilitiesEvent`, `RegisterPayloadHandlersEvent`, ...) need
   `bus = EventBusSubscriber.Bus.MOD`. Payload handlers touching client code
