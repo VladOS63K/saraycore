@@ -61,6 +61,15 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // neoforge.mods.toml, and add the dependency below.
 // ---------------------------------------------------------------------------
 
+// The OpenComputers jar is vendored in `libs/` (no usable Maven coordinate, see
+// below). Fail loudly if it is absent: otherwise every OC class turns into a
+// "cannot find symbol" error and the real cause hides under ~100 lines of
+// compiler output.
+def ocJar = file('libs/opencomputers-1.9.4-dev.429.jar')
+if (!ocJar.exists()) {
+    throw new GradleException("Missing ${ocJar}: copy the OpenComputers 1.9.4-dev.429 jar into libs/.")
+}
+
 dependencies {
     // --- OpenComputers integration -----------------------------------------
     // Compile against the full named jar (mixin targets + API). The API-only

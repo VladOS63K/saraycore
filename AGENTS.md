@@ -11,6 +11,9 @@ lives in `src/main/java/org/raspizdai/saraycore/oc/`.
   jar into `releases/` via the `archiveRelease` task — keep old versions.
 - The user tests in-game manually. Do NOT run the Minecraft client; prefer
   headless verification (GameTest) and keep timeouts short.
+- OpenComputers is vendored as `libs/opencomputers-1.9.4-dev.429.jar`
+  (committed: the published 1.9.4-5 predates the tape drive / DFPWM helpers we
+  mix into). Without it every `li.cil.oc.*` import fails to compile.
 - All OC-targeting mixins use `remap = false` (no refmap), including
   `@Shadow`/`@Inject` members — mixin 0.16.4 fails validation otherwise.
 - `@EventBusSubscriber` default bus is GAME. Mod-bus events
