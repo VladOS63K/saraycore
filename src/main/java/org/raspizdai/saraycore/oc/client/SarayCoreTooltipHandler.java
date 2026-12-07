@@ -1,14 +1,19 @@
 package org.raspizdai.saraycore.oc.client;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import org.raspizdai.saraycore.SarayCore;
 import org.raspizdai.saraycore.oc.init.SarayCoreOCBlocks;
+import org.raspizdai.saraycore.oc.init.SarayCoreOCDataComponents;
 import org.raspizdai.saraycore.oc.init.SarayCoreOCItems;
 
 /**
@@ -43,6 +48,32 @@ public final class SarayCoreTooltipHandler {
         } else if (item == SarayCoreOCBlocks.MAX_CASE_ITEM.get()) {
             add(event, "tooltip.saraycore.case_max.0");
             add(event, "tooltip.saraycore.case_max.1");
+        } else {
+            addTapeLabel(event, stack);
+        }
+    }
+
+    /**
+     * Shows a tape's label on the client. OC renders that line from
+     * {@code minecraft:custom_data}, which vanilla never syncs, so on the client
+     * the label only exists in our mirrored component (see
+     * {@link SarayCoreOCDataComponents}). OC's own line is kept when it is
+     * there, e.g. right after a chunk load.
+     */
+    private static void addTapeLabel(ItemTooltipEvent event, ItemStack stack) {
+        if (!ModList.get().isLoaded("opencomputers")
+                || !(stack.getItem() instanceof li.cil.oc.common.item.Tape)) {
+            return;
+        }
+        String label = SarayCoreOCDataComponents.tapeLabel(stack);
+        if (label.isEmpty()) {
+            return;
+        }
+        String key = li.cil.oc.common.blockentity.TapeData$.MODULE$.Label();
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (!label.equals(tag.getString(key))) {
+            event.getToolTip().add(Component.literal(label)
+                    .withStyle(ChatFormatting.WHITE, ChatFormatting.ITALIC));
         }
     }
 

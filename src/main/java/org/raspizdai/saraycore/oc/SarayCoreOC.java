@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.raspizdai.saraycore.SarayCore;
 import org.raspizdai.saraycore.oc.driver.DriverInternetCardTier4;
 import org.raspizdai.saraycore.oc.init.SarayCoreOCBlocks;
+import org.raspizdai.saraycore.oc.init.SarayCoreOCDataComponents;
 import org.raspizdai.saraycore.oc.init.SarayCoreOCItems;
 import org.raspizdai.saraycore.oc.init.SarayCoreOCMenuTypes;
 
@@ -40,6 +41,7 @@ public final class SarayCoreOC {
         SarayCoreOCBlocks.register(modBus);
         SarayCoreOCItems.register(modBus);
         SarayCoreOCMenuTypes.register(modBus);
+        SarayCoreOCDataComponents.register(modBus);
     }
 
     @SubscribeEvent

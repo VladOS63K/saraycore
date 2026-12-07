@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import li.cil.oc.common.blockentity.TapeData$;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
+import org.raspizdai.saraycore.oc.init.SarayCoreOCDataComponents;
 
 /**
  * In-memory tape cache, ported from AudioPerf.
@@ -59,6 +60,10 @@ public abstract class MixinTapeData {
         if (id != null) {
             SARAYCORE$CACHE.put(id, bytes);
         }
+        // Mirror the label into our network-synced component: OC's is stored in
+        // custom data, which vanilla never sends to clients (see
+        // SarayCoreOCDataComponents). Every label change goes through save().
+        SarayCoreOCDataComponents.setTapeLabel(stack, label);
     }
 
     @Unique

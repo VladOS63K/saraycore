@@ -52,3 +52,11 @@ lives in `src/main/java/org/raspizdai/saraycore/oc/`.
   `MixinTapeDrive`), not via `AudioRouter.outputs` (audio card is removed,
   so that list is empty). Seek (rewind/forward) sound = client-side loop
   driven by `SarayCorePackets.TapeSeek` packets on server state transitions.
+- A tape's label is OC's `oc:tapeLabel` inside `minecraft:custom_data`.
+  Vanilla registers `DataComponents.CUSTOM_DATA` persistent-only (no
+  `networkSynchronized`), so it is never sent to clients: any stack arriving
+  through a container sync has no label and the tape-drive GUI title drops to
+  "Unnamed Tape" until a chunk reload (chunk NBT uses the persistent codec).
+  SarayCore mirrors it into its own synced `saraycore:tape_label` component
+  (`SarayCoreOCDataComponents`, filled in by `MixinTapeData`/`MixinTapeDrive`,
+  read back by `MixinTapeDriveGui` + the tape tooltip line).

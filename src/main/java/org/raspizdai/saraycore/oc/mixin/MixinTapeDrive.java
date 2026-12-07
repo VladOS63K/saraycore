@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.raspizdai.saraycore.SarayCoreSounds;
 import org.raspizdai.saraycore.oc.audio.TapeAudioStream;
+import org.raspizdai.saraycore.oc.init.SarayCoreOCDataComponents;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -13,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import li.cil.oc.api.network.EnvironmentHost;
+import li.cil.oc.common.blockentity.TapeData$;
 import li.cil.oc.common.blockentity.TapeDrive;
 import li.cil.oc.common.blockentity.traits.Environment;
 import li.cil.oc.internal.scalalib.Option;
@@ -115,11 +117,33 @@ public abstract class MixinTapeDrive {
             // state silently so reloading the world doesn't ding.
             saraycore$tapeInitialized = true;
             saraycore$hadTape = hasTape;
+            saraycore$mirrorLabel(tapeStack);
         } else if (hasTape != saraycore$hadTape) {
             saraycore$hadTape = hasTape;
             self.getLevel().playSound(null, self.getBlockPos(),
                     hasTape ? SarayCoreSounds.TAPE_INSERT.get() : SarayCoreSounds.TAPE_EJECT.get(),
                     SoundSource.BLOCKS, 1.0f, 1.0f);
+            if (hasTape) {
+                saraycore$mirrorLabel(tapeStack);
+            }
+        }
+    }
+
+    /**
+     * Copies OC's custom-data label onto our network-synced component. Needed
+     * for tapes that were labelled before this feature existed (and for any
+     * other path that puts a tape into the drive): the label otherwise only
+     * reaches clients through chunk NBT, and any container sync drops it.
+     */
+    @Unique
+    private static void saraycore$mirrorLabel(Option<ItemStack> tape) {
+        if (tape == null || tape.isEmpty()) {
+            return;
+        }
+        ItemStack stack = tape.get();
+        String label = TapeData$.MODULE$.tag(stack).getString(TapeData$.MODULE$.Label());
+        if (!label.equals(SarayCoreOCDataComponents.tapeLabel(stack))) {
+            SarayCoreOCDataComponents.setTapeLabel(stack, label);
         }
     }
 
