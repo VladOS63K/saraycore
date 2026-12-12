@@ -20,6 +20,8 @@
   "container.saraycore.dyeing_loom": "Dyeing Loom",
   "gui.saraycore.dyeing_loom.primary": "Primary",
   "gui.saraycore.dyeing_loom.secondary": "Secondary",
+  "gui.saraycore.dyeing_loom.garment_hint": "Put the garment here",
+  "gui.saraycore.dyeing_loom.dye_hint": "Optional: a dye overrides the colour",
   "gui.saraycore.dyeing_loom.apply": "Apply",
   "gui.saraycore.dyeing_loom.reset": "Reset",
   "tooltip.saraycore.garment_colors": "Custom colours",

@@ -27,6 +27,9 @@ import org.raspizdai.saraycore.femboy.init.FemboycraftBlocks;
  */
 public class DyeingLoomBlockEntity extends BlockEntity implements Container, MenuProvider {
 
+    /** Slot indices; also the count, since the two inputs are all storage. */
+    public static final int GARMENT_SLOT = 0;
+    public static final int DYE_SLOT = 1;
     public static final int SLOT_COUNT = 2;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
@@ -113,9 +116,14 @@ public class DyeingLoomBlockEntity extends BlockEntity implements Container, Men
         return new DyeingLoomMenu(id, playerInventory, this);
     }
 
-    /** Only garments go in the loom. */
+    /** Only garments go in the garment slot. */
     public static boolean isGarment(ItemStack stack) {
         return stack.is(FemboycraftItems.PROGRAMMING_SOCKS.get())
                 || stack.is(FemboycraftItems.MITTENS.get());
+    }
+
+    /** Only dyes go in the dye slot. */
+    public static boolean isDye(ItemStack stack) {
+        return stack.getItem() instanceof net.minecraft.world.item.DyeItem;
     }
 }

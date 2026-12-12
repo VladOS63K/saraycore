@@ -20,6 +20,8 @@
   "container.saraycore.dyeing_loom": "Фарбувальний верстат",
   "gui.saraycore.dyeing_loom.primary": "Основний",
   "gui.saraycore.dyeing_loom.secondary": "Другий",
+  "gui.saraycore.dyeing_loom.garment_hint": "Покладіть одяг сюди",
+  "gui.saraycore.dyeing_loom.dye_hint": "Необовʼязково: барвник головніший",
   "gui.saraycore.dyeing_loom.apply": "Пофарбувати",
   "gui.saraycore.dyeing_loom.reset": "Скинути",
   "tooltip.saraycore.garment_colors": "Власні кольори",

@@ -1,5 +1,8 @@
 package org.raspizdai.saraycore.femboy.client;
 
+import javax.annotation.Nullable;
+
+import org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity;
 import org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -49,11 +52,11 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
     private static final int SWATCHES = 16;
     private static final int SWATCH_X = 8;
 
-    private static final int LABEL_PRIMARY_Y = 36;
-    private static final int ROW_PRIMARY_Y = 46;
-    private static final int LABEL_SECONDARY_Y = 60;
-    private static final int ROW_SECONDARY_Y = 70;
-    private static final int BUTTONS_Y = 86;
+    private static final int LABEL_PRIMARY_Y = 46;
+    private static final int ROW_PRIMARY_Y = 56;
+    private static final int LABEL_SECONDARY_Y = 68;
+    private static final int ROW_SECONDARY_Y = 78;
+    private static final int BUTTONS_Y = 92;
 
     private static final int LABEL_COLOR = 0x404040;
 
@@ -136,6 +139,24 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
         }
     }
 
+    /** Tooltip text for an empty input well, or null when not hovering one. */
+    @Nullable
+    private Component saraycore$emptySlotHint(int mouseX, int mouseY) {
+        for (Slot slot : this.menu.slots) {
+            if (slot.index > DyeingLoomBlockEntity.DYE_SLOT || slot.hasItem()) {
+                continue;
+            }
+            int x = this.leftPos + slot.x - 1;
+            int y = this.topPos + slot.y - 1;
+            if (mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 18) {
+                return Component.translatable(slot.index == DyeingLoomBlockEntity.GARMENT_SLOT
+                        ? "gui.saraycore.dyeing_loom.garment_hint"
+                        : "gui.saraycore.dyeing_loom.dye_hint");
+            }
+        }
+        return null;
+    }
+
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, LABEL_COLOR, false);
@@ -179,6 +200,13 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
 
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        // Empty input wells explain themselves (the text labels would collide
+        // in Russian/Ukrainian, where the words are much wider).
+        Component empty = this.saraycore$emptySlotHint(mouseX, mouseY);
+        if (empty != null) {
+            graphics.renderTooltip(this.font, empty, mouseX, mouseY);
+            return;
+        }
         int swatch = this.saraycore$swatchAt(mouseX, mouseY);
         if (swatch >= 0) {
             DyeColor color = DyeColor.byId(swatch % 16);

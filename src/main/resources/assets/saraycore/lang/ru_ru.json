@@ -20,6 +20,8 @@
   "container.saraycore.dyeing_loom": "Красильный станок",
   "gui.saraycore.dyeing_loom.primary": "Основной",
   "gui.saraycore.dyeing_loom.secondary": "Второй",
+  "gui.saraycore.dyeing_loom.garment_hint": "Положите одежду сюда",
+  "gui.saraycore.dyeing_loom.dye_hint": "Необязательно: краситель главнее",
   "gui.saraycore.dyeing_loom.apply": "Покрасить",
   "gui.saraycore.dyeing_loom.reset": "Сброс",
   "tooltip.saraycore.garment_colors": "Кастомные цвета",

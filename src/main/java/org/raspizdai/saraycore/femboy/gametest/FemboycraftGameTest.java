@@ -280,4 +280,68 @@ public class FemboycraftGameTest {
         }
         helper.succeed();
     }
+
+    /** A dye in the dye slot overrides the swatch selection and is consumed. */
+    @GameTest(templateNamespace = "saraycore", template = "empty", timeoutTicks = 60, batch = "femboy")
+    public static void dyeSlotOverridesSwatchesAndIsConsumed(GameTestHelper helper) {
+        var loom = new org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity(
+                net.minecraft.core.BlockPos.ZERO,
+                org.raspizdai.saraycore.femboy.init.FemboycraftBlocks.DYEING_LOOM.get().defaultBlockState());
+        var menu = new org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu(0, helper.makeMockPlayer(
+                net.minecraft.world.level.GameType.SURVIVAL).getInventory(), loom);
+
+        // Swatches say red/blue; the dye says green and must win for primary.
+        menu.clickMenuButton(null, net.minecraft.world.item.DyeColor.RED.getId());
+        menu.clickMenuButton(null, 16 + net.minecraft.world.item.DyeColor.BLUE.getId());
+
+        loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.GARMENT_SLOT,
+                new ItemStack(FemboycraftItems.PROGRAMMING_SOCKS.get()));
+        loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.DYE_SLOT,
+                new ItemStack(net.minecraft.world.item.Items.GREEN_DYE, 2));
+
+        menu.clickMenuButton(null, org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.BUTTON_APPLY);
+
+        GarmentColors applied = GarmentColors.of(loom.getItem(
+                org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.GARMENT_SLOT));
+        if (applied.primary() != GarmentColors.opaque(net.minecraft.world.item.DyeColor.GREEN)) {
+            helper.fail("dye did not override the primary colour: " + Integer.toHexString(applied.primary()));
+            return;
+        }
+        if (applied.secondary() != GarmentColors.opaque(net.minecraft.world.item.DyeColor.BLUE)) {
+            helper.fail("secondary colour should still come from the swatches");
+            return;
+        }
+        ItemStack dyeLeft = loom.getItem(
+                org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.DYE_SLOT);
+        if (dyeLeft.getCount() != 1) {
+            helper.fail("dye should be consumed once, stack has " + dyeLeft.getCount());
+            return;
+        }
+        helper.succeed();
+    }
+
+    /** With no dye the swatch selection is used unchanged. */
+    @GameTest(templateNamespace = "saraycore", template = "empty", timeoutTicks = 60, batch = "femboy")
+    public static void emptyDyeSlotUsesSwatches(GameTestHelper helper) {
+        var loom = new org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity(
+                net.minecraft.core.BlockPos.ZERO,
+                org.raspizdai.saraycore.femboy.init.FemboycraftBlocks.DYEING_LOOM.get().defaultBlockState());
+        var menu = new org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu(0, helper.makeMockPlayer(
+                net.minecraft.world.level.GameType.SURVIVAL).getInventory(), loom);
+
+        menu.clickMenuButton(null, net.minecraft.world.item.DyeColor.PURPLE.getId());
+        menu.clickMenuButton(null, 16 + net.minecraft.world.item.DyeColor.ORANGE.getId());
+        loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.GARMENT_SLOT,
+                new ItemStack(FemboycraftItems.MITTENS.get()));
+
+        menu.clickMenuButton(null, org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.BUTTON_APPLY);
+        GarmentColors applied = GarmentColors.of(loom.getItem(
+                org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.GARMENT_SLOT));
+        if (applied.primary() != GarmentColors.opaque(net.minecraft.world.item.DyeColor.PURPLE)
+                || applied.secondary() != GarmentColors.opaque(net.minecraft.world.item.DyeColor.ORANGE)) {
+            helper.fail("swatch colours were not applied when the dye slot is empty");
+            return;
+        }
+        helper.succeed();
+    }
 }
