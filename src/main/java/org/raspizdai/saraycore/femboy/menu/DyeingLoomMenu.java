@@ -80,24 +80,34 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
             }
         });
 
-        // Dye slot to its right: when filled it overrides the swatch selection.
-        this.addSlot(new Slot(container, DyeingLoomBlockEntity.DYE_SLOT, 94, 18) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return DyeingLoomBlockEntity.isDye(stack);
-            }
-
-            @Override
-            public int getMaxStackSize() {
-                return 1;
-            }
-        });
+        // One dye slot beside each palette: the upper one paints the primary
+        // stripes, the lower one the secondary stripes. Either may be empty,
+        // in which case that half comes from the swatches.
+        this.addSlot(new DyeSlot(container, DyeingLoomBlockEntity.PRIMARY_DYE_SLOT, 172, 51));
+        this.addSlot(new DyeSlot(container, DyeingLoomBlockEntity.SECONDARY_DYE_SLOT, 172, 73));
 
         this.addPlayerSlots(playerInventory);
         this.addDataSlots(colors);
         // Default selection: the classic black/white palette.
         colors.set(0, GarmentColors.DEFAULT.primary());
         colors.set(1, GarmentColors.DEFAULT.secondary());
+    }
+
+    /** Slot that only accepts dyes, one at a time. */
+    private static final class DyeSlot extends Slot {
+        private DyeSlot(Container container, int slot, int x, int y) {
+            super(container, slot, x, y);
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return DyeingLoomBlockEntity.isDye(stack);
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
     }
 
     private void addPlayerSlots(Inventory playerInventory) {
@@ -141,8 +151,13 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
             return true;
         }
         if (id == BUTTON_RESET) {
+            // Resets the selection AND immediately strips the paint off the
+            // garment in the slot, so pressing Reset alone visibly restores
+            // the plain item (previously it only changed the swatches and did
+            // nothing until Apply was pressed again).
             this.setPrimary(GarmentColors.DEFAULT.primary());
             this.setSecondary(GarmentColors.DEFAULT.secondary());
+            this.saraycore$stripGarment();
             this.broadcastChanges();
             return true;
         }
@@ -153,27 +168,36 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
         return false;
     }
 
+    /** Removes colours, name and lore from the garment in the slot. */
+    private void saraycore$stripGarment() {
+        ItemStack stack = this.container.getItem(DyeingLoomBlockEntity.GARMENT_SLOT);
+        if (stack.isEmpty() || !DyeingLoomBlockEntity.isGarment(stack)) {
+            return;
+        }
+        stack.remove(GarmentColors.TYPE.get());
+        stack.remove(DataComponents.CUSTOM_NAME);
+        stack.remove(DataComponents.LORE);
+        this.container.setChanged();
+    }
+
     /**
      * Writes the chosen palette onto the garment in the slot.
      *
-     * <p>A dye placed in the dye slot wins over the swatch selection: its
-     * colour becomes the primary stripe colour and the dye is consumed. The
-     * secondary colour keeps whatever the swatches hold, so a dye can be
-     * combined with a hand-picked accent (or with the default white).</p>
+     * <p>Each half of the palette resolves independently: a dye in the
+     * corresponding dye slot wins and is consumed, otherwise the swatch value
+     * is used. So you can dye one set of stripes with an item and pick the
+     * other colour from the palette.</p>
      */
     private void saraycore$applyToSlot() {
         ItemStack stack = this.container.getItem(DyeingLoomBlockEntity.GARMENT_SLOT);
         if (stack.isEmpty() || !DyeingLoomBlockEntity.isGarment(stack)) {
             return;
         }
-        int primary = this.primaryColor();
-        ItemStack dye = this.container.getItem(DyeingLoomBlockEntity.DYE_SLOT);
-        if (!dye.isEmpty() && dye.getItem() instanceof net.minecraft.world.item.DyeItem dyeItem) {
-            primary = GarmentColors.opaque(dyeItem.getDyeColor());
-            dye.shrink(1);
-            this.container.setChanged();
-        }
-        GarmentColors colors = new GarmentColors(primary, this.secondaryColor());
+        int primary = this.saraycore$colorFor(DyeingLoomBlockEntity.PRIMARY_DYE_SLOT,
+                this.primaryColor());
+        int secondary = this.saraycore$colorFor(DyeingLoomBlockEntity.SECONDARY_DYE_SLOT,
+                this.secondaryColor());
+        GarmentColors colors = new GarmentColors(primary, secondary);
         GarmentColors.set(stack, colors);
         if (colors.isDefault()) {
             // Repainting with the stock palette must produce a stack identical
@@ -186,6 +210,21 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
         }
         this.container.setChanged();
         this.broadcastChanges();
+    }
+
+    /**
+     * Resolves one half of the palette: a dye in the given slot wins and is
+     * consumed, otherwise the swatch value is used.
+     */
+    private int saraycore$colorFor(int dyeSlot, int swatchColor) {
+        ItemStack dye = this.container.getItem(dyeSlot);
+        if (!dye.isEmpty() && dye.getItem() instanceof net.minecraft.world.item.DyeItem dyeItem) {
+            int color = GarmentColors.opaque(dyeItem.getDyeColor());
+            dye.shrink(1);
+            this.container.setChanged();
+            return color;
+        }
+        return swatchColor;
     }
 
     /**
@@ -266,8 +305,11 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
         } else if (DyeingLoomBlockEntity.isDye(stack)) {
-            if (!this.moveItemStackTo(stack, DyeingLoomBlockEntity.DYE_SLOT,
-                    DyeingLoomBlockEntity.DYE_SLOT + 1, false)) {
+            // Prefer the primary dye slot, then the secondary one.
+            if (!this.moveItemStackTo(stack, DyeingLoomBlockEntity.PRIMARY_DYE_SLOT,
+                    DyeingLoomBlockEntity.PRIMARY_DYE_SLOT + 1, false)
+                    && !this.moveItemStackTo(stack, DyeingLoomBlockEntity.SECONDARY_DYE_SLOT,
+                            DyeingLoomBlockEntity.SECONDARY_DYE_SLOT + 1, false)) {
                 return ItemStack.EMPTY;
             }
         } else {

@@ -296,7 +296,7 @@ public class FemboycraftGameTest {
 
         loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.GARMENT_SLOT,
                 new ItemStack(FemboycraftItems.PROGRAMMING_SOCKS.get()));
-        loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.DYE_SLOT,
+        loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.PRIMARY_DYE_SLOT,
                 new ItemStack(net.minecraft.world.item.Items.GREEN_DYE, 2));
 
         menu.clickMenuButton(null, org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.BUTTON_APPLY);
@@ -312,7 +312,7 @@ public class FemboycraftGameTest {
             return;
         }
         ItemStack dyeLeft = loom.getItem(
-                org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.DYE_SLOT);
+                org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.PRIMARY_DYE_SLOT);
         if (dyeLeft.getCount() != 1) {
             helper.fail("dye should be consumed once, stack has " + dyeLeft.getCount());
             return;

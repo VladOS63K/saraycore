@@ -44,7 +44,7 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
     private static final int WELL_SIZE = 18;
 
     // --- layout (kept in sync with gen_loom_gui.py / preview_loom_gui.py) ---
-    private static final int WIDTH = 176;
+    private static final int WIDTH = 194;
     private static final int HEIGHT = 198;
 
     private static final int SWATCH_SIZE = 9;
@@ -52,10 +52,10 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
     private static final int SWATCHES = 16;
     private static final int SWATCH_X = 8;
 
-    private static final int LABEL_PRIMARY_Y = 46;
-    private static final int ROW_PRIMARY_Y = 56;
-    private static final int LABEL_SECONDARY_Y = 68;
-    private static final int ROW_SECONDARY_Y = 78;
+    private static final int LABEL_PRIMARY_Y = 44;
+    private static final int ROW_PRIMARY_Y = 54;
+    private static final int LABEL_SECONDARY_Y = 66;
+    private static final int ROW_SECONDARY_Y = 76;
     private static final int BUTTONS_Y = 92;
 
     private static final int LABEL_COLOR = 0x404040;
@@ -143,15 +143,19 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
     @Nullable
     private Component saraycore$emptySlotHint(int mouseX, int mouseY) {
         for (Slot slot : this.menu.slots) {
-            if (slot.index > DyeingLoomBlockEntity.DYE_SLOT || slot.hasItem()) {
+            if (slot.index > DyeingLoomBlockEntity.SECONDARY_DYE_SLOT || slot.hasItem()) {
                 continue;
             }
             int x = this.leftPos + slot.x - 1;
             int y = this.topPos + slot.y - 1;
             if (mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 18) {
-                return Component.translatable(slot.index == DyeingLoomBlockEntity.GARMENT_SLOT
-                        ? "gui.saraycore.dyeing_loom.garment_hint"
-                        : "gui.saraycore.dyeing_loom.dye_hint");
+                return switch (slot.index) {
+                    case DyeingLoomBlockEntity.GARMENT_SLOT ->
+                            Component.translatable("gui.saraycore.dyeing_loom.garment_hint");
+                    case DyeingLoomBlockEntity.PRIMARY_DYE_SLOT ->
+                            Component.translatable("gui.saraycore.dyeing_loom.primary_dye_hint");
+                    default -> Component.translatable("gui.saraycore.dyeing_loom.secondary_dye_hint");
+                };
             }
         }
         return null;

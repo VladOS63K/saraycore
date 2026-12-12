@@ -27,10 +27,14 @@ import org.raspizdai.saraycore.femboy.init.FemboycraftBlocks;
  */
 public class DyeingLoomBlockEntity extends BlockEntity implements Container, MenuProvider {
 
-    /** Slot indices; also the count, since the two inputs are all storage. */
+    /**
+     * Slot indices. The two dye slots sit next to the primary and secondary
+     * palettes respectively, so each can override one half of the stripes.
+     */
     public static final int GARMENT_SLOT = 0;
-    public static final int DYE_SLOT = 1;
-    public static final int SLOT_COUNT = 2;
+    public static final int PRIMARY_DYE_SLOT = 1;
+    public static final int SECONDARY_DYE_SLOT = 2;
+    public static final int SLOT_COUNT = 3;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
 
