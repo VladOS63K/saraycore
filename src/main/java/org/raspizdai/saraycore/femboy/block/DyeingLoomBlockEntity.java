@@ -1,0 +1,121 @@
+package org.raspizdai.saraycore.femboy.block;
+
+import org.raspizdai.saraycore.femboy.FemboycraftItems;
+import org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import org.raspizdai.saraycore.femboy.init.FemboycraftBlocks;
+
+/**
+ * Block entity for the Dyeing Loom: a single garment slot.
+ *
+ * <p>Nothing else is stored — the palette never lives on the loom, it is
+ * written onto the garment itself when Apply is pressed.</p>
+ */
+public class DyeingLoomBlockEntity extends BlockEntity implements Container, MenuProvider {
+
+    public static final int SLOT_COUNT = 2;
+
+    private final NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
+
+    public DyeingLoomBlockEntity(BlockPos pos, BlockState state) {
+        super(FemboycraftBlocks.DYEING_LOOM_BE.get(), pos, state);
+    }
+
+    // --- Container ---------------------------------------------------------
+
+    @Override
+    public int getContainerSize() {
+        return SLOT_COUNT;
+    }
+
+    @Override
+    public boolean isEmpty() {
+        return this.items.stream().allMatch(ItemStack::isEmpty);
+    }
+
+    @Override
+    public ItemStack getItem(int slot) {
+        return slot >= 0 && slot < SLOT_COUNT ? this.items.get(slot) : ItemStack.EMPTY;
+    }
+
+    @Override
+    public ItemStack removeItem(int slot, int amount) {
+        ItemStack result = ContainerHelper.removeItem(this.items, slot, amount);
+        if (!result.isEmpty()) {
+            this.setChanged();
+        }
+        return result;
+    }
+
+    @Override
+    public ItemStack removeItemNoUpdate(int slot) {
+        return ContainerHelper.takeItem(this.items, slot);
+    }
+
+    @Override
+    public void setItem(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= SLOT_COUNT) {
+            return;
+        }
+        this.items.set(slot, stack);
+        this.setChanged();
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return Container.stillValidBlockEntity(this, player);
+    }
+
+    @Override
+    public void clearContent() {
+        this.items.clear();
+        this.setChanged();
+    }
+
+    // --- NBT ---------------------------------------------------------------
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        ContainerHelper.saveAllItems(tag, this.items, registries);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        this.items.clear();
+        ContainerHelper.loadAllItems(tag, this.items, registries);
+    }
+
+    // --- MenuProvider ------------------------------------------------------
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("container.saraycore.dyeing_loom");
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int id, Inventory playerInventory, Player player) {
+        return new DyeingLoomMenu(id, playerInventory, this);
+    }
+
+    /** Only garments go in the loom. */
+    public static boolean isGarment(ItemStack stack) {
+        return stack.is(FemboycraftItems.PROGRAMMING_SOCKS.get())
+                || stack.is(FemboycraftItems.MITTENS.get());
+    }
+}

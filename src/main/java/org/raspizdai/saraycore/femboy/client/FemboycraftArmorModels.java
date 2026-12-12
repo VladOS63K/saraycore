@@ -2,6 +2,7 @@ package org.raspizdai.saraycore.femboy.client;
 
 import org.raspizdai.saraycore.SarayCore;
 import org.raspizdai.saraycore.femboy.FemboycraftItems;
+import org.raspizdai.saraycore.femboy.GarmentColors;
 
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -88,6 +89,19 @@ public final class FemboycraftArmorModels {
                 EquipmentSlot slot, HumanoidModel<?> original) {
             HumanoidModel<?> slim = this.model.get();
             return slim != null ? slim : original;
+        }
+
+        /**
+         * Layer 0 is the primary mask, layer 1 the secondary mask (see
+         * {@link org.raspizdai.saraycore.femboy.FemboycraftMaterials#layers}).
+         * Returning 0 would skip the layer, so the default palette is applied
+         * here rather than being left to the material.
+         */
+        @Override
+        public int getArmorLayerTintColor(ItemStack stack, LivingEntity entity,
+                net.minecraft.world.item.ArmorMaterial.Layer layer, int layerIdx, int fallbackColor) {
+            GarmentColors colors = GarmentColors.of(stack);
+            return layerIdx == 0 ? colors.primary() : colors.secondary();
         }
     }
 }

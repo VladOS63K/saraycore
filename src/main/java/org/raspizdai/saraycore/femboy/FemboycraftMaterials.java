@@ -24,6 +24,11 @@ import org.raspizdai.saraycore.SarayCore;
  * uses), so the garments behave exactly like ordinary armor of the slot they
  * cover. They are repaired with wool instead of iron, which matches how they
  * are crafted.</p>
+ *
+ * <p>Each material carries <em>two</em> layers — a primary mask and a secondary
+ * mask — which the client tints with the stack's own colours (see
+ * {@code FemboycraftArmorModels}). Splitting the stripes over two layers is
+ * what allows one texture to show two independently chosen colours.</p>
  */
 public final class FemboycraftMaterials {
     /** Durability multiplier; vanilla uses 15 for iron. */
@@ -39,7 +44,7 @@ public final class FemboycraftMaterials {
                     9,
                     SoundEvents.ARMOR_EQUIP_LEATHER,
                     () -> Ingredient.of(Items.WHITE_WOOL),
-                    List.of(new ArmorMaterial.Layer(texture("programming_socks"))),
+                    layers("programming_socks"),
                     0.0F,
                     0.0F));
 
@@ -49,11 +54,23 @@ public final class FemboycraftMaterials {
                     9,
                     SoundEvents.ARMOR_EQUIP_LEATHER,
                     () -> Ingredient.of(Items.WHITE_WOOL),
-                    List.of(new ArmorMaterial.Layer(texture("mittens"))),
+                    layers("mittens"),
                     0.0F,
                     0.0F));
 
     private FemboycraftMaterials() {
+    }
+
+    /**
+     * Two tintable layers. {@code ArmorMaterial.Layer} resolves each to
+     * {@code saraycore:textures/models/armor/<name>_primary_layer_1.png} for
+     * the outer model and {@code ..._layer_2.png} for the inner one, so the
+     * same material covers both slots' texture lookups.
+     */
+    private static List<ArmorMaterial.Layer> layers(String base) {
+        return List.of(
+                new ArmorMaterial.Layer(texture(base + "_primary")),
+                new ArmorMaterial.Layer(texture(base + "_secondary")));
     }
 
     /**
@@ -64,11 +81,6 @@ public final class FemboycraftMaterials {
         return Util.make(new EnumMap<>(ArmorItem.Type.class), map -> map.put(type, points));
     }
 
-    /**
-     * Layer name. {@code ArmorMaterial.Layer} resolves this to
-     * {@code saraycore:textures/models/armor/<path>_layer_1.png} for the outer
-     * model and {@code ..._layer_2.png} for the inner one.
-     */
     private static ResourceLocation texture(String path) {
         return ResourceLocation.fromNamespaceAndPath(SarayCore.MODID, path);
     }

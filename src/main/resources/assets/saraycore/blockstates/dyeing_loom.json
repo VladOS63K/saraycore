@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "saraycore:block/dyeing_loom" },
+    "facing=south": { "model": "saraycore:block/dyeing_loom", "y": 180 },
+    "facing=west": { "model": "saraycore:block/dyeing_loom", "y": 270 },
+    "facing=east": { "model": "saraycore:block/dyeing_loom", "y": 90 }
+  }
+}

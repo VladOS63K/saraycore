@@ -2,6 +2,8 @@ package org.raspizdai.saraycore.femboy;
 
 import net.neoforged.bus.api.IEventBus;
 import org.raspizdai.saraycore.SarayCore;
+import org.raspizdai.saraycore.femboy.init.FemboycraftBlocks;
+import org.raspizdai.saraycore.femboy.init.FemboycraftMenus;
 
 /**
  * Femboycraft module entrypoint.
@@ -20,8 +22,11 @@ public final class Femboycraft {
      * bus before {@code RegisterEvent} fires.
      */
     public static void register(IEventBus modBus) {
+        GarmentColors.register(modBus);
         FemboycraftMaterials.register(modBus);
         FemboycraftItems.register(modBus);
+        FemboycraftBlocks.register(modBus);
+        FemboycraftMenus.register(modBus);
         FemboycraftCreativeTab.register(modBus);
     }
 }

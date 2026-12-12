@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "W": {
+      "item": "minecraft:white_wool"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "D": {
+      "tag": "c:dyes"
+    }
+  },
+  "pattern": [
+    "WDW",
+    "PPP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "saraycore:dyeing_loom"
+  }
+}

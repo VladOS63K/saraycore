@@ -1,6 +1,7 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "saraycore:item/mittens"
+    "layer0": "saraycore:item/mittens_primary",
+    "layer1": "saraycore:item/mittens_secondary"
   }
 }

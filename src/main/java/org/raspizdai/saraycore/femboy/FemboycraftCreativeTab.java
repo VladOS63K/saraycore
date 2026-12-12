@@ -28,6 +28,7 @@ public final class FemboycraftCreativeTab {
                     .displayItems((parameters, output) -> {
                         output.accept(FemboycraftItems.PROGRAMMING_SOCKS.get());
                         output.accept(FemboycraftItems.MITTENS.get());
+                        output.accept(org.raspizdai.saraycore.femboy.init.FemboycraftBlocks.DYEING_LOOM_ITEM.get());
                     })
                     .build());
 

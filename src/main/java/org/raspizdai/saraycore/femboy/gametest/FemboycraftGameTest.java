@@ -2,6 +2,7 @@ package org.raspizdai.saraycore.femboy.gametest;
 
 import org.raspizdai.saraycore.femboy.FemboycraftCreativeTab;
 import org.raspizdai.saraycore.femboy.FemboycraftItems;
+import org.raspizdai.saraycore.femboy.GarmentColors;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
@@ -185,6 +186,96 @@ public class FemboycraftGameTest {
         if (tab.getDisplayItems().stream()
                 .noneMatch(s -> s.is(FemboycraftItems.MITTENS.get()))) {
             helper.fail("Femboycraft tab does not list mittens");
+            return;
+        }
+        helper.succeed();
+    }
+
+    /** Garments default to black/white when no colours are stored. */
+    @GameTest(templateNamespace = "saraycore", template = "empty", timeoutTicks = 60, batch = "femboy")
+    public static void garmentsDefaultToBlackAndWhite(GameTestHelper helper) {
+        ItemStack socks = new ItemStack(FemboycraftItems.PROGRAMMING_SOCKS.get());
+        GarmentColors colors = GarmentColors.of(socks);
+        if (!colors.equals(GarmentColors.DEFAULT)) {
+            helper.fail("uncoloured garment reports " + colors + ", expected the default palette");
+            return;
+        }
+        if (GarmentColors.DEFAULT.primary() != GarmentColors.opaque(net.minecraft.world.item.DyeColor.BLACK)
+                || GarmentColors.DEFAULT.secondary() != GarmentColors.opaque(net.minecraft.world.item.DyeColor.WHITE)) {
+            helper.fail("default palette is not black/white");
+            return;
+        }
+        helper.succeed();
+    }
+
+    /** Stored colours round-trip through the component; default removes it. */
+    @GameTest(templateNamespace = "saraycore", template = "empty", timeoutTicks = 60, batch = "femboy")
+    public static void garmentColorsRoundTripThroughTheComponent(GameTestHelper helper) {
+        ItemStack socks = new ItemStack(FemboycraftItems.PROGRAMMING_SOCKS.get());
+        int red = GarmentColors.opaque(net.minecraft.world.item.DyeColor.RED);
+        int blue = GarmentColors.opaque(net.minecraft.world.item.DyeColor.BLUE);
+        GarmentColors.set(socks, new GarmentColors(red, blue));
+
+        GarmentColors read = GarmentColors.of(socks);
+        if (read.primary() != red || read.secondary() != blue) {
+            helper.fail("colours did not round-trip: got " + read);
+            return;
+        }
+        // Setting the default palette must clear the component again so
+        // "reset" produces an identical stack to a freshly crafted one.
+        GarmentColors.set(socks, GarmentColors.DEFAULT);
+        if (socks.has(GarmentColors.TYPE.get())) {
+            helper.fail("default palette left a component behind");
+            return;
+        }
+        helper.succeed();
+    }
+
+    /** The loom accepts garments only, and applies the chosen palette. */
+    @GameTest(templateNamespace = "saraycore", template = "empty", timeoutTicks = 60, batch = "femboy")
+    public static void dyeingLoomMenuRepaintsOnlyGarments(GameTestHelper helper) {
+        var loom = new org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity(
+                net.minecraft.core.BlockPos.ZERO,
+                org.raspizdai.saraycore.femboy.init.FemboycraftBlocks.DYEING_LOOM.get().defaultBlockState());
+        var menu = new org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu(0, helper.makeMockPlayer(
+                net.minecraft.world.level.GameType.SURVIVAL).getInventory(), loom);
+
+        int red = GarmentColors.opaque(net.minecraft.world.item.DyeColor.RED);
+        int gold = GarmentColors.opaque(net.minecraft.world.item.DyeColor.YELLOW);
+        // Button ids 0..15 = primary dye id, 16..31 = secondary dye id.
+        menu.clickMenuButton(null, net.minecraft.world.item.DyeColor.RED.getId());
+        menu.clickMenuButton(null, 16 + net.minecraft.world.item.DyeColor.YELLOW.getId());
+        if (menu.primaryColor() != red || menu.secondaryColor() != gold) {
+            helper.fail("menu colour selection did not stick");
+            return;
+        }
+
+        loom.setItem(0, new ItemStack(FemboycraftItems.PROGRAMMING_SOCKS.get()));
+        menu.clickMenuButton(null, org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.BUTTON_APPLY);
+        GarmentColors applied = GarmentColors.of(loom.getItem(0));
+        if (applied.primary() != red || applied.secondary() != gold) {
+            helper.fail("apply wrote " + applied + " instead of the selected palette");
+            return;
+        }
+        if (!loom.getItem(0).has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
+            helper.fail("coloured garment has no custom name");
+            return;
+        }
+
+        // "Reset" with the default palette must strip the custom name/colours.
+        menu.clickMenuButton(null, org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.BUTTON_RESET);
+        menu.clickMenuButton(null, org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.BUTTON_APPLY);
+        if (loom.getItem(0).has(GarmentColors.TYPE.get())
+                || loom.getItem(0).has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
+            helper.fail("reset did not restore the plain garment");
+            return;
+        }
+
+        // A non-garment must be rejected by the menu button handling.
+        loom.setItem(0, new ItemStack(net.minecraft.world.item.Items.IRON_INGOT));
+        menu.clickMenuButton(null, org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.BUTTON_APPLY);
+        if (loom.getItem(0).has(GarmentColors.TYPE.get())) {
+            helper.fail("loom dyed a non-garment");
             return;
         }
         helper.succeed();
