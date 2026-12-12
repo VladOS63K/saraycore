@@ -68,7 +68,7 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
         this.colors = colors;
 
         // Garment input slot, top-centre of the window.
-        this.addSlot(new Slot(container, 0, 80, 19) {
+        this.addSlot(new Slot(container, 0, 80, 18) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return DyeingLoomBlockEntity.isGarment(stack);

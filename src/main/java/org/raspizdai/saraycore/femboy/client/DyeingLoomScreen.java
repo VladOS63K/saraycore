@@ -1,7 +1,5 @@
 package org.raspizdai.saraycore.femboy.client;
 
-import java.util.Optional;
-
 import org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -10,27 +8,39 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.DyeColor;
 import org.raspizdai.saraycore.SarayCore;
 
 /**
  * Screen for the Dyeing Loom.
  *
- * <p>The window background is composited from vanilla's own
- * {@code generic_54} sprites (see {@code gen_loom_gui.py}): the border and the
- * slot wells are Mojang's pixels, so the window matches a vanilla container
- * exactly. Every coordinate here mirrors the constants in that generator.</p>
+ * <p>The window background is a plain panel composited from vanilla's own
+ * {@code generic_54} sprites (see {@code gen_loom_gui.py}), so the border and
+ * colours are Mojang's pixels.</p>
  *
- * <p>Swatches are drawn by this screen (they are a 16-colour palette, not
- * slots) and are sized to fit the panel: 9x9 at a 10px pitch, starting 8px
- * from the left edge.</p>
+ * <p>Slot wells are <em>not</em> baked into that texture: each well is blitted
+ * at runtime from the vanilla slot sprite at the exact position of the
+ * matching {@link Slot} (slot coordinates minus one, which is how vanilla
+ * container textures are laid out). That makes a well drifting away from its
+ * slot impossible, no matter how the window is resized or re-laid-out.</p>
  */
 public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
 
-    private static final ResourceLocation BG = ResourceLocation.fromNamespaceAndPath(
+    /** Plain panel, no slot wells baked in. */
+    private static final ResourceLocation PANEL = ResourceLocation.fromNamespaceAndPath(
             SarayCore.MODID, "textures/gui/dyeing_loom.png");
 
-    // --- layout: must match gen_loom_gui.py ---------------------------------
+    /** Vanilla container sheet — source of the 18x18 slot well sprite. */
+    private static final ResourceLocation VANILLA_CONTAINER =
+            ResourceLocation.withDefaultNamespace("textures/gui/container/generic_54.png");
+
+    // Sprite offsets of the vanilla slot well inside generic_54.png.
+    private static final int WELL_U = 7;
+    private static final int WELL_V = 17;
+    private static final int WELL_SIZE = 18;
+
+    // --- layout (kept in sync with gen_loom_gui.py / preview_loom_gui.py) ---
     private static final int WIDTH = 176;
     private static final int HEIGHT = 198;
 
@@ -39,11 +49,11 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
     private static final int SWATCHES = 16;
     private static final int SWATCH_X = 8;
 
-    private static final int LABEL_PRIMARY_Y = 40;
-    private static final int ROW_PRIMARY_Y = 50;
-    private static final int LABEL_SECONDARY_Y = 62;
-    private static final int ROW_SECONDARY_Y = 72;
-    private static final int BUTTONS_Y = 84;
+    private static final int LABEL_PRIMARY_Y = 36;
+    private static final int ROW_PRIMARY_Y = 46;
+    private static final int LABEL_SECONDARY_Y = 60;
+    private static final int ROW_SECONDARY_Y = 70;
+    private static final int BUTTONS_Y = 86;
 
     private static final int LABEL_COLOR = 0x404040;
 
@@ -51,8 +61,7 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
         super(menu, playerInventory, title);
         this.imageWidth = WIDTH;
         this.imageHeight = HEIGHT;
-        // The player-inventory label is omitted (see renderLabels) so it cannot
-        // collide with the buttons; keep the field parked off-window.
+        // "Inventory" label omitted so it cannot collide with the buttons.
         this.inventoryLabelY = HEIGHT + 8;
     }
 
@@ -63,12 +72,12 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
         this.addRenderableWidget(Button.builder(
                 Component.translatable("gui.saraycore.dyeing_loom.apply"),
                 button -> this.saraycore$sendButton(DyeingLoomMenu.BUTTON_APPLY))
-                .bounds(this.leftPos + 24, this.topPos + BUTTONS_Y, 80, 20)
+                .bounds(this.leftPos + 20, this.topPos + BUTTONS_Y, 84, 20)
                 .build());
         this.addRenderableWidget(Button.builder(
                 Component.translatable("gui.saraycore.dyeing_loom.reset"),
                 button -> this.saraycore$sendButton(DyeingLoomMenu.BUTTON_RESET))
-                .bounds(this.leftPos + 108, this.topPos + BUTTONS_Y, 44, 20)
+                .bounds(this.leftPos + 110, this.topPos + BUTTONS_Y, 46, 20)
                 .build());
     }
 
@@ -81,27 +90,38 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.blit(BG, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight);
+        graphics.blit(PANEL, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight);
+        this.saraycore$drawSlotWells(graphics);
         this.saraycore$drawSwatches(graphics, mouseX, mouseY);
     }
 
-    private void saraycore$drawSwatches(GuiGraphics graphics, int mouseX, int mouseY) {
-        for (int i = 0; i < SWATCHES; i++) {
-            int argb = DyeColor.byId(i).getTextColor() | 0xFF000000;
-            this.saraycore$drawSwatch(graphics, i, argb,
-                    this.leftPos + SWATCH_X + i * SWATCH_PITCH, this.topPos + ROW_PRIMARY_Y,
-                    argb == this.menu.primaryColor(), mouseX, mouseY);
-        }
-        for (int i = 0; i < SWATCHES; i++) {
-            int argb = DyeColor.byId(i).getTextColor() | 0xFF000000;
-            this.saraycore$drawSwatch(graphics, i, argb,
-                    this.leftPos + SWATCH_X + i * SWATCH_PITCH, this.topPos + ROW_SECONDARY_Y,
-                    argb == this.menu.secondaryColor(), mouseX, mouseY);
+    /**
+     * One vanilla well per menu slot, positioned from the slot itself so the
+     * well and the slot's hit-box always coincide.
+     */
+    private void saraycore$drawSlotWells(GuiGraphics graphics) {
+        for (Slot slot : this.menu.slots) {
+            graphics.blit(VANILLA_CONTAINER,
+                    this.leftPos + slot.x - 1, this.topPos + slot.y - 1,
+                    WELL_U, WELL_V, WELL_SIZE, WELL_SIZE);
         }
     }
 
-    private void saraycore$drawSwatch(GuiGraphics graphics, int index, int argb,
-            int x, int y, boolean selected, int mouseX, int mouseY) {
+    private void saraycore$drawSwatches(GuiGraphics graphics, int mouseX, int mouseY) {
+        for (int row = 0; row < 2; row++) {
+            int rowY = this.topPos + (row == 0 ? ROW_PRIMARY_Y : ROW_SECONDARY_Y);
+            int selected = row == 0 ? this.menu.primaryColor() : this.menu.secondaryColor();
+            for (int i = 0; i < SWATCHES; i++) {
+                int argb = DyeColor.byId(i).getTextColor() | 0xFF000000;
+                this.saraycore$drawSwatch(graphics,
+                        this.leftPos + SWATCH_X + i * SWATCH_PITCH, rowY,
+                        argb, argb == selected, mouseX, mouseY);
+            }
+        }
+    }
+
+    private void saraycore$drawSwatch(GuiGraphics graphics, int x, int y,
+            int argb, boolean selected, int mouseX, int mouseY) {
         // Beveled like a vanilla slot: dark top/left, light bottom/right.
         graphics.fill(x, y, x + SWATCH_SIZE, y + SWATCH_SIZE, 0xFF373737);
         graphics.fill(x + SWATCH_SIZE - 1, y + 1, x + SWATCH_SIZE, y + SWATCH_SIZE - 1, 0xFFFFFFFF);
@@ -140,7 +160,7 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** Returns a menu button id (0..31) for the swatch under the cursor, or -1. */
+    /** Menu button id (0..31) for the swatch under the cursor, or -1. */
     private int saraycore$swatchAt(double mouseX, double mouseY) {
         for (int row = 0; row < 2; row++) {
             int rowY = this.topPos + (row == 0 ? ROW_PRIMARY_Y : ROW_SECONDARY_Y);
