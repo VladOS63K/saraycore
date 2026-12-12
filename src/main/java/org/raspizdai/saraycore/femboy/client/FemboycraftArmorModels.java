@@ -1,0 +1,82 @@
+package org.raspizdai.saraycore.femboy.client;
+
+import org.raspizdai.saraycore.SarayCore;
+import org.raspizdai.saraycore.femboy.FemboycraftItems;
+
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+
+/**
+ * Slim armor geometry for the Femboycraft garments.
+ *
+ * <p>Vanilla armor is deliberately chunky: the outer (chest) model inflates
+ * every box by a full 1.0 model pixel, so a chestplate's 4px arm renders 6px
+ * wide. On arm- and leg-sized garments that reads as "thicker than the limb"
+ * rather than as clothing, so both pieces render through this 0.08px model
+ * instead, which sits just clear of the skin and visually hugs the body.</p>
+ */
+// All three events below are mod-bus events (see the class docs on
+// EntityRenderersEvent / RegisterClientExtensionsEvent), hence bus = MOD.
+@EventBusSubscriber(modid = SarayCore.MODID, value = Dist.CLIENT,
+        bus = EventBusSubscriber.Bus.MOD)
+public final class FemboycraftArmorModels {
+
+    /** Just enough to beat z-fighting against the 0.0px player skin. */
+    private static final CubeDeformation DEFORMATION = new CubeDeformation(0.08F);
+
+    public static final ModelLayerLocation LAYER = new ModelLayerLocation(
+            ResourceLocation.fromNamespaceAndPath(SarayCore.MODID, "femboy_armor"), "main");
+
+    private static HumanoidModel<?> socksModel;
+    private static HumanoidModel<?> mittensModel;
+
+    private FemboycraftArmorModels() {
+    }
+
+    @SubscribeEvent
+    public static void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        // 64x32 is the texture layout the vanilla armor layers use.
+        event.registerLayerDefinition(LAYER, () -> LayerDefinition.create(
+                HumanoidModel.createMesh(DEFORMATION, 0.0F), 64, 32));
+    }
+
+    @SubscribeEvent
+    public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+        socksModel = new HumanoidModel<>(event.getEntityModels().bakeLayer(LAYER));
+        mittensModel = new HumanoidModel<>(event.getEntityModels().bakeLayer(LAYER));
+    }
+
+    @SubscribeEvent
+    public static void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
+        event.registerItem(new SlimArmorModel(() -> socksModel), FemboycraftItems.PROGRAMMING_SOCKS.get());
+        event.registerItem(new SlimArmorModel(() -> mittensModel), FemboycraftItems.MITTENS.get());
+    }
+
+    /** Swaps in the slim model; the layer copies pose and visibility over. */
+    private static final class SlimArmorModel implements IClientItemExtensions {
+        private final java.util.function.Supplier<HumanoidModel<?>> model;
+
+        private SlimArmorModel(java.util.function.Supplier<HumanoidModel<?>> model) {
+            this.model = model;
+        }
+
+        @Override
+        public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entity, ItemStack stack,
+                EquipmentSlot slot, HumanoidModel<?> original) {
+            HumanoidModel<?> slim = this.model.get();
+            return slim != null ? slim : original;
+        }
+    }
+}
