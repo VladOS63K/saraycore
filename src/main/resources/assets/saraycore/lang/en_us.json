@@ -1,6 +1,6 @@
 {
   "itemGroup.saraycore": "SarayCore",
-
+  "itemGroup.saraycore.femboycraft": "Femboycraft",
   "block.saraycore.case_max": "Computer Case (Max)",
   "block.saraycore.raid_t2": "RAID (Tier 2)",
   "oc:container.raid_t2": "RAID (Tier 2)",
@@ -13,9 +13,9 @@
   "gui.saraycore.raid_t2.warning.0": "Removing / reinserting disks",
   "gui.saraycore.raid_t2.warning.1": "wipes EVERYTHING on the RAID",
   "chat.saraycore.raid_t2.confirm_pull": "Pull out the disk again to proceed",
-
   "item.saraycore.internet_card_t4": "Internet Card (Tier 4)",
-
+  "item.saraycore.programming_socks": "Programming Socks",
+  "item.saraycore.mittens": "Mittens",
   "saraycore.configuration.title": "SarayCore Configs",
   "saraycore.configuration.section.saraycore.common.toml": "SarayCore Configs",
   "saraycore.configuration.section.saraycore.common.toml.title": "SarayCore Configs",

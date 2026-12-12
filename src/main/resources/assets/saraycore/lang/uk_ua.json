@@ -1,6 +1,6 @@
 {
   "itemGroup.saraycore": "SarayCore",
-
+  "itemGroup.saraycore.femboycraft": "Femboycraft",
   "block.saraycore.case_max": "Корпус комп'ютера (макс.)",
   "block.saraycore.raid_t2": "RAID (2-й рівень)",
   "oc:container.raid_t2": "RAID (2-й рівень)",
@@ -13,9 +13,9 @@
   "gui.saraycore.raid_t2.warning.0": "Виймання / встановлення дисків",
   "gui.saraycore.raid_t2.warning.1": "стера ВСЕ на RAID",
   "chat.saraycore.raid_t2.confirm_pull": "Вийміть диск ще раз для підтвердження",
-
   "item.saraycore.internet_card_t4": "Інтернет-карта (4-й рівень)",
-
+  "item.saraycore.programming_socks": "Програмістські гольфи",
+  "item.saraycore.mittens": "Мітенки",
   "saraycore.configuration.title": "Налаштування SarayCore",
   "saraycore.configuration.section.saraycore.common.toml": "Налаштування SarayCore",
   "saraycore.configuration.section.saraycore.common.toml.title": "Налаштування SarayCore",

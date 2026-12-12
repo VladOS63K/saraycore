@@ -71,6 +71,9 @@ public class SarayCore {
         // when OpenComputers is not installed.
         org.raspizdai.saraycore.oc.SarayCoreOC.register(modEventBus);
 
+        // Register the Femboycraft module (garment armor + its own creative tab).
+        org.raspizdai.saraycore.femboy.Femboycraft.register(modEventBus);
+
         // Register the Deferred Register to the mod event bus so blocks get registered
         BLOCKS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so items get registered

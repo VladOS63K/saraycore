@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "X": {
+      "item": "minecraft:white_wool"
+    },
+    "B": {
+      "item": "minecraft:black_dye"
+    }
+  },
+  "pattern": [
+    "XXX",
+    "XBX",
+    "X X"
+  ],
+  "result": {
+    "count": 1,
+    "id": "saraycore:programming_socks"
+  }
+}
