@@ -23,6 +23,7 @@ public final class Femboycraft {
      */
     public static void register(IEventBus modBus) {
         GarmentColors.register(modBus);
+        GarmentLength.register(modBus);
         FemboycraftMaterials.register(modBus);
         FemboycraftItems.register(modBus);
         FemboycraftBlocks.register(modBus);

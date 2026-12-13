@@ -3,14 +3,20 @@ package org.raspizdai.saraycore.femboy.client;
 import org.raspizdai.saraycore.SarayCore;
 import org.raspizdai.saraycore.femboy.FemboycraftItems;
 import org.raspizdai.saraycore.femboy.GarmentColors;
+import org.raspizdai.saraycore.femboy.GarmentLength;
 import org.raspizdai.saraycore.femboy.init.FemboycraftMenus;
 
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
 /**
  * Client registrations for Femboycraft: the dyeing-loom screen and the
@@ -30,6 +36,22 @@ public final class FemboycraftClient {
     @SubscribeEvent
     public static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
         event.register(FemboycraftMenus.DYEING_LOOM.get(), DyeingLoomScreen::new);
+    }
+
+    /** Lets the item models pick one of five length variants. */
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        ResourceLocation property = ResourceLocation.fromNamespaceAndPath(SarayCore.MODID, "garment_length");
+        event.enqueueWork(() -> {
+            ItemProperties.register(FemboycraftItems.PROGRAMMING_SOCKS.get(), property,
+                    FemboycraftClient::garmentLength);
+            ItemProperties.register(FemboycraftItems.MITTENS.get(), property,
+                    FemboycraftClient::garmentLength);
+        });
+    }
+
+    private static float garmentLength(ItemStack stack, ClientLevel level, LivingEntity entity, int seed) {
+        return GarmentLength.iconFraction(stack);
     }
 
     @SubscribeEvent

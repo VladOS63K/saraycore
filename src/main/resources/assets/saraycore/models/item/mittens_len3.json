@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "saraycore:item/mittens_primary_len3",
+    "layer1": "saraycore:item/mittens_secondary_len3",
+    "layer2": "saraycore:item/mittens_outline_len3"
+  }
+}

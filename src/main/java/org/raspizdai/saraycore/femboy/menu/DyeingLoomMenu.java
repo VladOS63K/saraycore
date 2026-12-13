@@ -1,13 +1,13 @@
 package org.raspizdai.saraycore.femboy.menu;
 
 import org.raspizdai.saraycore.femboy.GarmentColors;
+import org.raspizdai.saraycore.femboy.GarmentLength;
 import org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -16,7 +16,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 import org.raspizdai.saraycore.femboy.init.FemboycraftMenus;
@@ -25,30 +24,54 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Menu for the Dyeing Loom.
+ * Menu for the Dyeing Loom, laid out like a crafting table.
  *
- * <p>The two chosen colours are kept in {@link ContainerData} so the server is
- * authoritative and the client swatch highlights stay in sync. All 16 dye
- * colours are directly selectable; the selected pair is stored on the garment
- * when {@link #BUTTON_APPLY} arrives via {@code clickMenuButton}, which is
- * vanilla's standard menu-button channel (no custom packet needed).</p>
+ * <p>Three input slots — garment, primary dye, secondary dye — feed a fourth
+ * <em>result</em> slot that holds a live preview of the customised garment.
+ * The preview is recomputed every tick from the current inputs and the length
+ * bar, so adding a dye or dragging the bar updates it instantly with no
+ * "Apply" button. Taking the result out consumes one garment and one of each
+ * dye that is present (empty dye slots cost nothing and keep that half of the
+ * existing colours).</p>
+ *
+ * <p>When a garment is placed in the input slot the length bar automatically
+ * adopts its stored {@link GarmentLength} lengths, so editing an
+ * already-customised garment starts from its current lengths instead of the
+ * default.</p>
+ *
+ * <p>Ids {@code LENGTH_BUTTON_BASE_LEFT + n} and
+ * {@code LENGTH_BUTTON_BASE_RIGHT + n} (n = 0..100) set the left / right
+ * length bar to {@code n}; they are driven by the screen's draggable bars,
+ * not by visible buttons.</p>
  */
 public class DyeingLoomMenu extends AbstractContainerMenu {
 
-    /** Menu button id that repaints the garment in the slot. */
-    public static final int BUTTON_APPLY = 100;
-    /** Menu button id that resets the selection to black/white. */
-    public static final int BUTTON_RESET = 101;
+    /** Index of the read-only result slot in this menu's slot list. */
+    public static final int RESULT_SLOT = 3;
 
-    /**
-     * Button ids 0..15 select the primary colour (dye id), 16..31 the
-     * secondary colour.
-     */
-    private static final int SECONDARY_OFFSET = 16;
+    /** Button ids for the left and right length bars (n = 0..100 each). */
+    public static final int LENGTH_BUTTON_BASE_LEFT = 200;
+    public static final int LENGTH_BUTTON_BASE_RIGHT = 400;
+    public static final int LENGTH_BUTTON_COUNT = GarmentLength.MAX - GarmentLength.MIN + 1;
+    public static final int LENGTH_BUTTON_LEFT_LAST = LENGTH_BUTTON_BASE_LEFT + LENGTH_BUTTON_COUNT - 1;
+    public static final int LENGTH_BUTTON_RIGHT_LAST = LENGTH_BUTTON_BASE_RIGHT + LENGTH_BUTTON_COUNT - 1;
+
+    private static final int DATA_LEFT = 0;
+    private static final int DATA_RIGHT = 1;
 
     private final Container container;
-    /** Server-authoritative colour selection, synced through the data slots. */
-    private final ContainerData colors;
+    /** Ephemeral 1-slot inventory backing the result slot — never persisted. */
+    private final SimpleContainer resultInventory = new SimpleContainer(1);
+    /** Server-authoritative left/right length, synced through the data slots. */
+    private final ContainerData data;
+
+    // --- dirty tracking for the live preview --------------------------------
+    private ItemStack saraycore$lastGarment = ItemStack.EMPTY;
+    private boolean saraycore$lastPrimaryEmpty = true;
+    private boolean saraycore$lastSecondaryEmpty = true;
+    private int saraycore$lastLeft = GarmentLength.DEFAULT;
+    private int saraycore$lastRight = GarmentLength.DEFAULT;
+    private ItemStack saraycore$lastResult = ItemStack.EMPTY;
 
     /** Server-side constructor. */
     public DyeingLoomMenu(int id, Inventory playerInventory, DyeingLoomBlockEntity loom) {
@@ -62,13 +85,13 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
     }
 
     private DyeingLoomMenu(int id, Inventory playerInventory, Container container,
-            ContainerData colors) {
+            ContainerData data) {
         super(FemboycraftMenus.DYEING_LOOM.get(), id);
         this.container = container;
-        this.colors = colors;
+        this.data = data;
 
-        // Garment input slot, top-centre of the window.
-        this.addSlot(new Slot(container, DyeingLoomBlockEntity.GARMENT_SLOT, 66, 18) {
+        // Garment input slot.
+        this.addSlot(new Slot(container, DyeingLoomBlockEntity.GARMENT_SLOT, 8, 18) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return DyeingLoomBlockEntity.isGarment(stack);
@@ -80,17 +103,41 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
             }
         });
 
-        // One dye slot beside each palette: the upper one paints the primary
-        // stripes, the lower one the secondary stripes. Either may be empty,
-        // in which case that half comes from the swatches.
-        this.addSlot(new DyeSlot(container, DyeingLoomBlockEntity.PRIMARY_DYE_SLOT, 172, 51));
-        this.addSlot(new DyeSlot(container, DyeingLoomBlockEntity.SECONDARY_DYE_SLOT, 172, 73));
+        // One dye slot per stripe colour. Only dyes may go in; one is consumed
+        // when the result is taken (if that slot has a dye).
+        this.addSlot(new DyeSlot(container, DyeingLoomBlockEntity.PRIMARY_DYE_SLOT, 26, 18));
+        this.addSlot(new DyeSlot(container, DyeingLoomBlockEntity.SECONDARY_DYE_SLOT, 44, 18));
+
+        // Read-only result slot: the live preview of the customised garment.
+        this.addSlot(new Slot(resultInventory, 0, 62, 18) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+
+            @Override
+            public boolean mayPickup(Player player) {
+                // Never let a stale preview be taken once the garment is gone
+                // (closes the race between the input being cleared and the next
+                // broadcastChanges recomputing the slot).
+                ItemStack garment = DyeingLoomMenu.this.container
+                        .getItem(DyeingLoomBlockEntity.GARMENT_SLOT);
+                return !garment.isEmpty() && DyeingLoomBlockEntity.isGarment(garment);
+            }
+
+            @Override
+            public void onTake(Player player, ItemStack stack) {
+                saraycore$onResultTaken(stack.getCount());
+            }
+        });
 
         this.addPlayerSlots(playerInventory);
-        this.addDataSlots(colors);
-        // Default selection: the classic black/white palette.
-        colors.set(0, GarmentColors.DEFAULT.primary());
-        colors.set(1, GarmentColors.DEFAULT.secondary());
+        this.addDataSlots(data);
+        GarmentLength.Lengths lengths = GarmentLength.of(container.getItem(DyeingLoomBlockEntity.GARMENT_SLOT));
+        this.data.set(DATA_LEFT, lengths.left());
+        this.data.set(DATA_RIGHT, lengths.right());
+        this.saraycore$lastGarment = container.getItem(DyeingLoomBlockEntity.GARMENT_SLOT).copy();
+        this.saraycore$recomputeResult();
     }
 
     /** Slot that only accepts dyes, one at a time. */
@@ -113,118 +160,168 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
     private void addPlayerSlots(Inventory playerInventory) {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, 118 + row * 18));
+                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, 85 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, 8 + col * 18, 172));
+            this.addSlot(new Slot(playerInventory, col, 8 + col * 18, 143));
         }
     }
 
-    public int primaryColor() {
-        return this.colors.get(0);
+    /** Currently selected left length, 0..100. */
+    public int leftLength() {
+        return GarmentLength.clamp(this.data.get(DATA_LEFT));
     }
 
-    public int secondaryColor() {
-        return this.colors.get(1);
+    /** Currently selected right length, 0..100. */
+    public int rightLength() {
+        return GarmentLength.clamp(this.data.get(DATA_RIGHT));
     }
 
-    /** Server-side colour update; the data slots then sync to the client. */
-    private void setPrimary(int argb) {
-        this.colors.set(0, argb);
-    }
-
-    private void setSecondary(int argb) {
-        this.colors.set(1, argb);
+    private void setLengths(int left, int right) {
+        this.data.set(DATA_LEFT, GarmentLength.clamp(left));
+        this.data.set(DATA_RIGHT, GarmentLength.clamp(right));
     }
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id >= 0 && id < DyeColor.values().length) {
-            this.setPrimary(GarmentColors.opaque(DyeColor.byId(id)));
-            this.broadcastChanges();
+        if (id >= LENGTH_BUTTON_BASE_LEFT && id <= LENGTH_BUTTON_LEFT_LAST) {
+            this.data.set(DATA_LEFT, GarmentLength.MIN + (id - LENGTH_BUTTON_BASE_LEFT));
+            this.saraycore$recomputeResult();
             return true;
         }
-        if (id >= SECONDARY_OFFSET && id < SECONDARY_OFFSET + DyeColor.values().length) {
-            this.setSecondary(GarmentColors.opaque(DyeColor.byId(id - SECONDARY_OFFSET)));
-            this.broadcastChanges();
-            return true;
-        }
-        if (id == BUTTON_RESET) {
-            // Resets the selection AND immediately strips the paint off the
-            // garment in the slot, so pressing Reset alone visibly restores
-            // the plain item (previously it only changed the swatches and did
-            // nothing until Apply was pressed again).
-            this.setPrimary(GarmentColors.DEFAULT.primary());
-            this.setSecondary(GarmentColors.DEFAULT.secondary());
-            this.saraycore$stripGarment();
-            this.broadcastChanges();
-            return true;
-        }
-        if (id == BUTTON_APPLY) {
-            this.saraycore$applyToSlot();
+        if (id >= LENGTH_BUTTON_BASE_RIGHT && id <= LENGTH_BUTTON_RIGHT_LAST) {
+            this.data.set(DATA_RIGHT, GarmentLength.MIN + (id - LENGTH_BUTTON_BASE_RIGHT));
+            this.saraycore$recomputeResult();
             return true;
         }
         return false;
     }
 
-    /** Removes colours, name and lore from the garment in the slot. */
-    private void saraycore$stripGarment() {
-        ItemStack stack = this.container.getItem(DyeingLoomBlockEntity.GARMENT_SLOT);
-        if (stack.isEmpty() || !DyeingLoomBlockEntity.isGarment(stack)) {
-            return;
+    /**
+     * Keeps the result slot in sync with the inputs and the length bar, and
+     * auto-loads the length of a freshly placed garment.
+     */
+    @Override
+    public void broadcastChanges() {
+        ItemStack garment = this.container.getItem(DyeingLoomBlockEntity.GARMENT_SLOT);
+        boolean primaryEmpty = this.container.getItem(DyeingLoomBlockEntity.PRIMARY_DYE_SLOT).isEmpty();
+        boolean secondaryEmpty = this.container.getItem(DyeingLoomBlockEntity.SECONDARY_DYE_SLOT).isEmpty();
+
+        // When the garment identity changes, adopt its stored lengths so the
+        // bars start at the garment's current sizes.
+        boolean garmentChanged = !ItemStack.matches(garment, this.saraycore$lastGarment);
+        if (garmentChanged) {
+            this.saraycore$lastGarment = garment.copy();
+            if (!garment.isEmpty()) {
+                GarmentLength.Lengths stored = GarmentLength.of(garment);
+                this.data.set(DATA_LEFT, stored.left());
+                this.data.set(DATA_RIGHT, stored.right());
+            }
         }
-        stack.remove(GarmentColors.TYPE.get());
-        stack.remove(DataComponents.CUSTOM_NAME);
-        stack.remove(DataComponents.LORE);
-        this.container.setChanged();
+
+        int left = this.leftLength();
+        int right = this.rightLength();
+        boolean changed = garmentChanged
+                || primaryEmpty != this.saraycore$lastPrimaryEmpty
+                || secondaryEmpty != this.saraycore$lastSecondaryEmpty
+                || left != this.saraycore$lastLeft
+                || right != this.saraycore$lastRight;
+        this.saraycore$lastPrimaryEmpty = primaryEmpty;
+        this.saraycore$lastSecondaryEmpty = secondaryEmpty;
+        this.saraycore$lastLeft = left;
+        this.saraycore$lastRight = right;
+
+        if (changed) {
+            this.saraycore$recomputeResult();
+        }
+        super.broadcastChanges();
     }
 
     /**
-     * Writes the chosen palette onto the garment in the slot.
-     *
-     * <p>Each half of the palette resolves independently: a dye in the
-     * corresponding dye slot wins and is consumed, otherwise the swatch value
-     * is used. So you can dye one set of stripes with an item and pick the
-     * other colour from the palette.</p>
+     * Recomputes the preview from the current inputs and writes it into the
+     * result slot (only when it actually changes, to avoid re-syncing every
+     * tick).
      */
-    private void saraycore$applyToSlot() {
-        ItemStack stack = this.container.getItem(DyeingLoomBlockEntity.GARMENT_SLOT);
-        if (stack.isEmpty() || !DyeingLoomBlockEntity.isGarment(stack)) {
-            return;
+    private void saraycore$recomputeResult() {
+        ItemStack result = saraycore$computeResult();
+        if (!ItemStack.matches(result, this.saraycore$lastResult)) {
+            this.saraycore$lastResult = result.copy();
+            this.getSlot(RESULT_SLOT).set(result);
         }
-        int primary = this.saraycore$colorFor(DyeingLoomBlockEntity.PRIMARY_DYE_SLOT,
-                this.primaryColor());
-        int secondary = this.saraycore$colorFor(DyeingLoomBlockEntity.SECONDARY_DYE_SLOT,
-                this.secondaryColor());
+    }
+
+    /**
+     * Builds the preview stack: a copy of the garment with the dye overrides
+     * applied and the selected length written on it. Empty dye slots keep the
+     * garment's existing colour for that half.
+     */
+    private ItemStack saraycore$computeResult() {
+        ItemStack garment = this.container.getItem(DyeingLoomBlockEntity.GARMENT_SLOT);
+        if (garment.isEmpty() || !DyeingLoomBlockEntity.isGarment(garment)) {
+            return ItemStack.EMPTY;
+        }
+        GarmentColors current = GarmentColors.of(garment);
+        int primary = saraycore$dyeColor(DyeingLoomBlockEntity.PRIMARY_DYE_SLOT, current.primary());
+        int secondary = saraycore$dyeColor(DyeingLoomBlockEntity.SECONDARY_DYE_SLOT, current.secondary());
         GarmentColors colors = new GarmentColors(primary, secondary);
-        GarmentColors.set(stack, colors);
-        if (colors.isDefault()) {
-            // Repainting with the stock palette must produce a stack identical
-            // to a freshly crafted one: no colours, name or lore left behind.
-            stack.remove(DataComponents.CUSTOM_NAME);
-            stack.remove(DataComponents.LORE);
+        int left = this.leftLength();
+        int right = this.rightLength();
+
+        ItemStack result = garment.copy();
+        result.setCount(1);
+        GarmentColors.set(result, colors);
+        GarmentLength.set(result, left, right);
+
+        boolean plain = colors.isDefault() && left == GarmentLength.DEFAULT && right == GarmentLength.DEFAULT;
+        if (plain) {
+            // The stock palette must produce a stack identical to a freshly
+            // crafted one: no colours, name or lore left behind.
+            result.remove(DataComponents.CUSTOM_NAME);
+            result.remove(DataComponents.LORE);
         } else {
-            stack.set(DataComponents.CUSTOM_NAME, saraycore$customName(stack, colors));
-            stack.set(DataComponents.LORE, new ItemLore(saraycore$lore(colors), List.of()));
+            result.set(DataComponents.CUSTOM_NAME, saraycore$customName(result, colors));
+            result.set(DataComponents.LORE, new ItemLore(saraycore$lore(colors, left, right), List.of()));
         }
-        this.container.setChanged();
-        this.broadcastChanges();
+        return result;
     }
 
-    /**
-     * Resolves one half of the palette: a dye in the given slot wins and is
-     * consumed, otherwise the swatch value is used.
-     */
-    private int saraycore$colorFor(int dyeSlot, int swatchColor) {
+    /** Colour a dye in the slot would paint, or the current colour if empty. */
+    private int saraycore$dyeColor(int dyeSlot, int currentColor) {
         ItemStack dye = this.container.getItem(dyeSlot);
         if (!dye.isEmpty() && dye.getItem() instanceof net.minecraft.world.item.DyeItem dyeItem) {
-            int color = GarmentColors.opaque(dyeItem.getDyeColor());
-            dye.shrink(1);
-            this.container.setChanged();
-            return color;
+            return GarmentColors.opaque(dyeItem.getDyeColor());
         }
-        return swatchColor;
+        return currentColor;
+    }
+
+    /**
+     * Consumes one garment and one of each dye that is present after the
+     * result is taken, then refreshes the preview.
+     */
+    private void saraycore$onResultTaken(int taken) {
+        if (taken <= 0) {
+            return;
+        }
+        ItemStack garment = this.container.getItem(DyeingLoomBlockEntity.GARMENT_SLOT);
+        if (!garment.isEmpty()) {
+            garment.shrink(taken);
+            this.container.setChanged();
+        }
+        ItemStack primary = this.container.getItem(DyeingLoomBlockEntity.PRIMARY_DYE_SLOT);
+        if (!primary.isEmpty()) {
+            primary.shrink(taken);
+            this.container.setChanged();
+        }
+        ItemStack secondary = this.container.getItem(DyeingLoomBlockEntity.SECONDARY_DYE_SLOT);
+        if (!secondary.isEmpty()) {
+            secondary.shrink(taken);
+            this.container.setChanged();
+        }
+        this.saraycore$lastResult = ItemStack.EMPTY;
+        this.getSlot(RESULT_SLOT).set(ItemStack.EMPTY);
+        this.saraycore$recomputeResult();
+        this.broadcastChanges();
     }
 
     /**
@@ -266,11 +363,17 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
-    /** Two lore lines showing the exact palette, including hex codes. */
-    private static List<Component> saraycore$lore(GarmentColors colors) {
-        List<Component> lines = new ArrayList<>(2);
-        lines.add(saraycore$swatchLine("gui.saraycore.dyeing_loom.primary", colors.primary()));
-        lines.add(saraycore$swatchLine("gui.saraycore.dyeing_loom.secondary", colors.secondary()));
+    /** Lore lines showing the palette (when customised) and the two lengths. */
+    private static List<Component> saraycore$lore(GarmentColors colors, int left, int right) {
+        List<Component> lines = new ArrayList<>(4);
+        if (!colors.isDefault()) {
+            lines.add(saraycore$swatchLine("gui.saraycore.dyeing_loom.primary", colors.primary()));
+            lines.add(saraycore$swatchLine("gui.saraycore.dyeing_loom.secondary", colors.secondary()));
+        }
+        if (left != GarmentLength.DEFAULT || right != GarmentLength.DEFAULT) {
+            lines.add(Component.translatable("tooltip.saraycore.garment_length", left, right)
+                    .withStyle(Style.EMPTY.withItalic(false)));
+        }
         return lines;
     }
 
@@ -292,10 +395,27 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
-        // Slots 0/1 are the garment and dye inputs; the rest is the player
-        // inventory. Shift-click routes each item to the slot that accepts it.
-        int playerStart = DyeingLoomBlockEntity.SLOT_COUNT;
+
+        int playerStart = RESULT_SLOT + 1;
+        if (index == RESULT_SLOT) {
+            // Move the preview into the player inventory; taking it consumes
+            // the inputs (see onTake / saraycore$onResultTaken).
+            if (!this.moveItemStackTo(stack, playerStart, this.slots.size(), true)) {
+                return ItemStack.EMPTY;
+            }
+            int moved = copy.getCount() - stack.getCount();
+            if (moved > 0) {
+                this.saraycore$onResultTaken(moved);
+            }
+            if (stack.isEmpty()) {
+                slot.setByPlayer(ItemStack.EMPTY);
+            } else {
+                slot.setChanged();
+            }
+            return copy;
+        }
         if (index < playerStart) {
+            // From an input slot back to the player inventory.
             if (!this.moveItemStackTo(stack, playerStart, this.slots.size(), true)) {
                 return ItemStack.EMPTY;
             }

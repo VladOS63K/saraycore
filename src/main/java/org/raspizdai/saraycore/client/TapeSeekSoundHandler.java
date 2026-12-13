@@ -6,6 +6,7 @@ import java.util.Map;
 import org.raspizdai.saraycore.SarayCore;
 import org.raspizdai.saraycore.net.SarayCorePackets;
 
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -14,6 +15,8 @@ import net.minecraft.sounds.SoundSource;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -29,7 +32,39 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public final class TapeSeekSoundHandler {
     private static final Map<BlockPos, SeekLoopSound> ACTIVE = new HashMap<>();
 
+    /**
+     * A loop dies if the server has not refreshed it for this long. The server
+     * re-sends the {@code active=true} packet every few ticks while seeking,
+     * so a single lost/late stop packet (or a chunk unloading mid-seek) can no
+     * longer leave the sound looping forever.
+     */
+    private static final long WATCHDOG_MILLIS = 1000L;
+
     private TapeSeekSoundHandler() {
+    }
+
+    static {
+        NeoForge.EVENT_BUS.addListener(TapeSeekSoundHandler::onClientTick);
+    }
+
+    private static void onClientTick(ClientTickEvent.Post event) {
+        if (ACTIVE.isEmpty()) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.getSoundManager() == null) {
+            stopAll();
+            return;
+        }
+        long now = Util.getMillis();
+        ACTIVE.entrySet().removeIf(entry -> {
+            SeekLoopSound sound = entry.getValue();
+            if (now - sound.lastHeartbeat > WATCHDOG_MILLIS) {
+                minecraft.getSoundManager().stop(sound);
+                return true;
+            }
+            return false;
+        });
     }
 
     @SubscribeEvent
@@ -47,11 +82,15 @@ public final class TapeSeekSoundHandler {
                 return;
             }
             if (payload.active()) {
-                ACTIVE.computeIfAbsent(payload.pos(), pos -> {
-                    SeekLoopSound sound = new SeekLoopSound(pos);
-                    minecraft.getSoundManager().play(sound);
-                    return sound;
-                });
+                SeekLoopSound existing = ACTIVE.get(payload.pos());
+                if (existing != null) {
+                    existing.lastHeartbeat = Util.getMillis();
+                    return;
+                }
+                SeekLoopSound sound = new SeekLoopSound(payload.pos());
+                sound.lastHeartbeat = Util.getMillis();
+                ACTIVE.put(payload.pos(), sound);
+                minecraft.getSoundManager().play(sound);
             } else {
                 SeekLoopSound sound = ACTIVE.remove(payload.pos());
                 if (sound != null) {
@@ -74,6 +113,8 @@ public final class TapeSeekSoundHandler {
 
     /** Looped positional sound that ends when the server says the seek is over. */
     private static final class SeekLoopSound extends AbstractSoundInstance {
+        private volatile long lastHeartbeat = Util.getMillis();
+
         SeekLoopSound(BlockPos pos) {
             super(org.raspizdai.saraycore.SarayCoreSounds.TAPE_REWIND.get(),
                     SoundSource.BLOCKS, SoundInstance.createUnseededRandom());

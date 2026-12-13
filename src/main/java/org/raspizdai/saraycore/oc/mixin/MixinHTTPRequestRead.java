@@ -151,10 +151,11 @@ public abstract class MixinHTTPRequestRead {
         ByteBuffer buffer = ByteBuffer.allocate(n);
         int read = saraycore$drain(queue, buffer, n);
 
-        // Blocking loop: keep waiting for the background reader to produce data.
-        // This is the key difference from OC 1.21.1's async read — we block here
-        // instead of returning an empty array, exactly like OC 1.12.2.
-        while (read == 0 && !eof()) {
+        // For a T4 card keep reading until the whole boosted buffer is full
+        // (or the response ends); otherwise OC's behaviour is preserved and
+        // we only wait until *some* data is available.
+        int target = isT4 ? n : 1;
+        while (read < target && !eof()) {
             readMore();
             Future<?> r = reader();
             if (r != null) {

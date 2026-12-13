@@ -1,7 +1,34 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "saraycore:item/programming_socks_primary",
-    "layer1": "saraycore:item/programming_socks_secondary"
-  }
+    "layer0": "saraycore:item/programming_socks_primary_len0",
+    "layer1": "saraycore:item/programming_socks_secondary_len0",
+    "layer2": "saraycore:item/programming_socks_outline_len0"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "saraycore:garment_length": 0.2
+      },
+      "model": "saraycore:item/programming_socks_len1"
+    },
+    {
+      "predicate": {
+        "saraycore:garment_length": 0.4
+      },
+      "model": "saraycore:item/programming_socks_len2"
+    },
+    {
+      "predicate": {
+        "saraycore:garment_length": 0.6
+      },
+      "model": "saraycore:item/programming_socks_len3"
+    },
+    {
+      "predicate": {
+        "saraycore:garment_length": 0.8
+      },
+      "model": "saraycore:item/programming_socks_len4"
+    }
+  ]
 }

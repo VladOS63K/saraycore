@@ -47,6 +47,7 @@ public abstract class MixinTapeDrive {
     @Unique private boolean saraycore$hadTape;
     @Unique private boolean saraycore$tapeInitialized;
     @Unique private boolean saraycore$seeking;
+    @Unique private int saraycore$seekHeartbeat;
 
     @Inject(method = "playTape", at = @At("HEAD"), cancellable = true, remap = false)
     private void saraycore$startStreamingPlayback(CallbackInfoReturnable<Boolean> cir) {
@@ -104,7 +105,13 @@ public abstract class MixinTapeDrive {
         boolean seeking = SARAYCORE$REWINDING.equals(state) || SARAYCORE$FORWARDING.equals(state);
         if (seeking != saraycore$seeking) {
             saraycore$seeking = seeking;
+            saraycore$seekHeartbeat = 0;
             org.raspizdai.saraycore.net.SarayCorePackets.sendTapeSeek(self.getLevel(), self.getBlockPos(), seeking);
+        } else if (seeking && ++saraycore$seekHeartbeat >= 10) {
+            // Heartbeat: the client watchdog stops the loop when it is not
+            // refreshed, so a missed stop packet can never strand the audio.
+            saraycore$seekHeartbeat = 0;
+            org.raspizdai.saraycore.net.SarayCorePackets.sendTapeSeek(self.getLevel(), self.getBlockPos(), true);
         }
         // Insert/eject sounds. Insertion/removal can happen through many
         // paths (crouch-interact, the GUI menu, hoppers) — crouch drops via

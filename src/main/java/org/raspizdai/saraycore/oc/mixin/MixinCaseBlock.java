@@ -6,7 +6,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
 /**
  * Mixin for OC's {@code block.Case} (the block, not the block entity).
  *
@@ -37,6 +36,18 @@ public class MixinCaseBlock {
             // IOOBE. Provide a high throughput so the case can draw plenty of
             // power from the network — but it still has to be supplied.
             cir.setReturnValue(9001.0);
+        }
+    }
+
+    /**
+     * OC's {@code slots()} switch only covers tiers 0-3 and falls through to
+     * {@code "0/0/0"} for tier 4 (creative) and up — which is what the Max
+     * Case tooltip showed. Report the real creative-tier layout instead.
+     */
+    @Inject(method = "slots", at = @At("HEAD"), cancellable = true, remap = false)
+    private void saraycore$maxCaseSlots(CallbackInfoReturnable<String> cir) {
+        if (tier() >= 4) {
+            cir.setReturnValue("3/2/3");
         }
     }
 }

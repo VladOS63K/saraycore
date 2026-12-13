@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "saraycore:item/programming_socks_primary_len4",
+    "layer1": "saraycore:item/programming_socks_secondary_len4",
+    "layer2": "saraycore:item/programming_socks_outline_len4"
+  }
+}

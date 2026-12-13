@@ -56,6 +56,7 @@ public abstract class MixinColoredAudioBlocksBE implements SarayCoreColored {
             if (level instanceof ServerLevel serverLevel) {
                 serverLevel.sendBlockUpdated(self.getBlockPos(),
                         self.getBlockState(), self.getBlockState(), 3);
+                org.raspizdai.saraycore.net.SarayCorePackets.sendBlockColor(level, self.getBlockPos(), color);
             }
         }
     }

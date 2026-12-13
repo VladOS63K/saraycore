@@ -49,4 +49,38 @@ public final class SarayCorePackets {
                     new TapeSeek(pos, active));
         }
     }
+
+    /**
+     * Pushes a freshly applied dye color to nearby clients.
+     *
+     * <p>Block colors are baked into the chunk mesh, so updating only the block
+     * entity is not enough: the section has to be re-rendered as well. Vanilla
+     * does not re-mesh a section when a block update carries an unchanged
+     * state, which is why the dye only showed up after a rejoin (chunk
+     * reload). The client handler for this payload both stores the color and
+     * marks the section dirty.</p>
+     */
+    public record BlockColor(BlockPos pos, int color) implements CustomPacketPayload {
+        public static final Type<BlockColor> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(SarayCore.MODID, "block_color"));
+
+        public static final StreamCodec<FriendlyByteBuf, BlockColor> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, BlockColor::pos,
+                ByteBufCodecs.INT, BlockColor::color,
+                BlockColor::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Sends a dye color update to every player who can see the block. */
+    public static void sendBlockColor(Level level, BlockPos pos, int color) {
+        if (level instanceof ServerLevel serverLevel) {
+            PacketDistributor.sendToPlayersNear(serverLevel, null,
+                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 64.0,
+                    new BlockColor(pos, color));
+        }
+    }
 }
