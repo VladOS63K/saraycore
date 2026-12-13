@@ -83,4 +83,25 @@ public final class SarayCorePackets {
                     new BlockColor(pos, color));
         }
     }
+
+    /**
+     * Server tick-rate sample for the FPS/TPS HUD overlay.
+     *
+     * <p>The client has no way to measure how many ticks the server actually
+     * completes, so {@code ServerTpsMeter} broadcasts this once per second and
+     * the overlay shows the last value it received.</p>
+     */
+    public record ServerTps(float tps) implements CustomPacketPayload {
+        public static final Type<ServerTps> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(SarayCore.MODID, "server_tps"));
+
+        public static final StreamCodec<FriendlyByteBuf, ServerTps> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.FLOAT, ServerTps::tps,
+                ServerTps::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
 }

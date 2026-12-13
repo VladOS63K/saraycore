@@ -33,5 +33,7 @@ public class SarayCoreClient {
     static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         // Silences orphaned tape-drive seek loops when leaving a world.
         org.raspizdai.saraycore.client.TapeSeekSoundHandler.stopAll();
+        // Drops the last server's TPS sample: the next world may not send one.
+        org.raspizdai.saraycore.net.TpsSample.reset();
     }
 }
