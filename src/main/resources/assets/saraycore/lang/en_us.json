@@ -35,5 +35,7 @@
   "saraycore.configuration.items": "Item List",
   "saraycore.configuration.logDirtBlock": "Log Dirt Block",
   "saraycore.configuration.magicNumberIntroduction": "Magic Number Text",
-  "saraycore.configuration.magicNumber": "Magic Number"
+  "saraycore.configuration.magicNumber": "Magic Number",
+  "curios.identifier.feet": "Feet",
+  "gui.saraycore.dyeing_loom.material_hint": "Material (wool/string): in to grow, out when shrinking"
 }

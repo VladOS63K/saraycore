@@ -437,4 +437,134 @@ public class FemboycraftGameTest {
         }
         helper.succeed();
     }
+
+    /**
+     * The material slot is the grow/shrink exchange: growing the garment
+     * consumes wool/string from it, shrinking deposits white wool back.
+     */
+    @GameTest(templateNamespace = "saraycore", template = "empty", timeoutTicks = 60, batch = "femboy")
+    public static void dyeingLoomMaterialGrowAndShrink(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var loom = new org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity(
+                net.minecraft.core.BlockPos.ZERO,
+                org.raspizdai.saraycore.femboy.init.FemboycraftBlocks.DYEING_LOOM.get().defaultBlockState());
+        var menu = new org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu(0, player.getInventory(), loom);
+
+        // Phase 1: grow left side 50 -> 70 = 4 steps, needs 4 wool.
+        loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.GARMENT_SLOT,
+                new ItemStack(FemboycraftItems.PROGRAMMING_SOCKS.get()));
+        loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.MATERIAL_SLOT,
+                new ItemStack(net.minecraft.world.item.Items.WHITE_WOOL, 4));
+        menu.broadcastChanges();
+        menu.clickMenuButton(player, org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.LENGTH_BUTTON_BASE_LEFT + 70);
+        menu.broadcastChanges();
+        ItemStack grown = menu.quickMoveStack(player,
+                org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.RESULT_SLOT);
+        if (grown.isEmpty()) {
+            helper.fail("could not take the grown result (material shortfall blocked it?)");
+            return;
+        }
+        if (org.raspizdai.saraycore.femboy.GarmentLength.left(grown) != 70) {
+            helper.fail("grown result does not carry the new length");
+            return;
+        }
+        if (!loom.getItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.MATERIAL_SLOT).isEmpty()) {
+            helper.fail("growing did not consume the material");
+            return;
+        }
+
+        // Phase 2: shrink back 70 -> 50 = 4 steps, should return 4 white wool.
+        loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.GARMENT_SLOT, grown.copy());
+        menu.broadcastChanges();
+        menu.clickMenuButton(player, org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.LENGTH_BUTTON_BASE_LEFT + 50);
+        menu.broadcastChanges();
+        ItemStack shrunk = menu.quickMoveStack(player,
+                org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.RESULT_SLOT);
+        if (org.raspizdai.saraycore.femboy.GarmentLength.left(shrunk) != 50) {
+            helper.fail("shrunk result does not carry the new length");
+            return;
+        }
+        ItemStack returned = loom.getItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.MATERIAL_SLOT);
+        if (returned.getCount() != 4 || !returned.is(net.minecraft.world.item.Items.WHITE_WOOL)) {
+            helper.fail("shrinking did not return the cut-off as white wool: " + returned);
+            return;
+        }
+
+        // Phase 3: growth with insufficient material is refused by mayPickup.
+        loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.GARMENT_SLOT,
+                new ItemStack(FemboycraftItems.PROGRAMMING_SOCKS.get()));
+        loom.setItem(org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.MATERIAL_SLOT,
+                new ItemStack(net.minecraft.world.item.Items.WHITE_WOOL, 1));
+        menu.broadcastChanges();
+        menu.clickMenuButton(player, org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.LENGTH_BUTTON_BASE_LEFT + 90);
+        menu.broadcastChanges();
+        if (menu.getSlot(org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu.RESULT_SLOT).mayPickup(player)) {
+            helper.fail("mayPickup allowed a grow with insufficient material");
+            return;
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Without Curios loaded (the GameTest server never runs Curios) the garments
+     * must still resolve to their vanilla armor slot, so right-click equips them
+     * as ordinary armor.
+     */
+    @GameTest(templateNamespace = "saraycore", template = "empty", timeoutTicks = 60, batch = "femboy")
+    public static void garmentsAreVanillaArmorWithoutCurios(GameTestHelper helper) {
+        if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
+            // Not the path under test here; skip rather than fail.
+            helper.succeed();
+            return;
+        }
+        if (((ArmorItem) FemboycraftItems.PROGRAMMING_SOCKS.get()).getType() != ArmorItem.Type.LEGGINGS) {
+            helper.fail("socks should be leggings-slot armor without Curios");
+            return;
+        }
+        if (((ArmorItem) FemboycraftItems.MITTENS.get()).getType() != ArmorItem.Type.CHESTPLATE) {
+            helper.fail("mittens should be chestplate-slot armor without Curios");
+            return;
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The hidden debug items exist, are vanilla armor of the matching slot, and
+     * are rejected by the loom's garment slot — they are preview-only props.
+     */
+    @GameTest(templateNamespace = "saraycore", template = "empty", timeoutTicks = 60, batch = "femboy")
+    public static void debugItemsAreHiddenArmorProps(GameTestHelper helper) {
+        if (!(FemboycraftItems.DEBUG_SOCKS.get() instanceof ArmorItem debugSocks)
+                || debugSocks.getType() != ArmorItem.Type.LEGGINGS) {
+            helper.fail("debug_socks must be a leggings-slot ArmorItem for the armor-stand preview");
+            return;
+        }
+        if (!(FemboycraftItems.DEBUG_MITTENS.get() instanceof ArmorItem debugMittens)
+                || debugMittens.getType() != ArmorItem.Type.CHESTPLATE) {
+            helper.fail("debug_mittens must be a chestplate-slot ArmorItem for the armor-stand preview");
+            return;
+        }
+        ItemStack debugSocksStack = new ItemStack(FemboycraftItems.DEBUG_SOCKS.get());
+        ItemStack debugMittensStack = new ItemStack(FemboycraftItems.DEBUG_MITTENS.get());
+        if (org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.isGarment(debugSocksStack)
+                || org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity.isGarment(debugMittensStack)) {
+            helper.fail("debug items must not be accepted by the loom's garment slot");
+            return;
+        }
+        // A debug stack carrying a result's colours/lengths round-trips those
+        // components, so the armor-stand preview model matches the garment.
+        GarmentColors colors = new GarmentColors(0x112233, 0x445566);
+        GarmentColors.set(debugSocksStack, colors);
+        org.raspizdai.saraycore.femboy.GarmentLength.set(debugSocksStack, 70, 30);
+        if (!GarmentColors.of(debugSocksStack).equals(colors)) {
+            helper.fail("debug item did not carry garment colours");
+            return;
+        }
+        if (org.raspizdai.saraycore.femboy.GarmentLength.left(debugSocksStack) != 70
+                || org.raspizdai.saraycore.femboy.GarmentLength.right(debugSocksStack) != 30) {
+            helper.fail("debug item did not carry garment lengths");
+            return;
+        }
+        helper.succeed();
+    }
 }

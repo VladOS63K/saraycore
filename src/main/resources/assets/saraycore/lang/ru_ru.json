@@ -35,5 +35,7 @@
   "saraycore.configuration.items": "Список предметов",
   "saraycore.configuration.logDirtBlock": "Логировать блок земли",
   "saraycore.configuration.magicNumberIntroduction": "Текст магического числа",
-  "saraycore.configuration.magicNumber": "Магическое число"
+  "saraycore.configuration.magicNumber": "Магическое число",
+  "curios.identifier.feet": "Ноги",
+  "gui.saraycore.dyeing_loom.material_hint": "Материал (шерсть/нить): на увеличение размера, обратно при уменьшении"
 }

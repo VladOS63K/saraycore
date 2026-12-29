@@ -16,6 +16,7 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -151,6 +152,69 @@ public final class FemboycraftArmorModels {
     public static void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
         event.registerItem(new SlimArmorModel(() -> socksModels), FemboycraftItems.PROGRAMMING_SOCKS.get());
         event.registerItem(new SlimArmorModel(() -> mittensModels), FemboycraftItems.MITTENS.get());
+        // Debug copies share the same slim model so the armor-stand preview
+        // renders identically to the worn garment.
+        event.registerItem(new SlimArmorModel(() -> socksModels), FemboycraftItems.DEBUG_SOCKS.get());
+        event.registerItem(new SlimArmorModel(() -> mittensModels), FemboycraftItems.DEBUG_MITTENS.get());
+    }
+
+    /**
+     * The baked slim model for a garment stack's current left/right length
+     * variants, or {@code null} before {@link #onAddLayers} has run. Used by
+     * the Curio renderer (and indirectly by the armor-stand preview) so the
+     * worn geometry matches the dyeing loom's bars.
+     */
+    static HumanoidModel<?> slimModelFor(ItemStack stack) {
+        HumanoidModel<?>[] variants = stack.is(FemboycraftItems.MITTENS.get())
+                || stack.is(FemboycraftItems.DEBUG_MITTENS.get()) ? mittensModels : socksModels;
+        if (variants == null) {
+            return null;
+        }
+        int leftVariant = GarmentLength.variant(GarmentLength.left(stack));
+        int rightVariant = GarmentLength.variant(GarmentLength.right(stack));
+        int index = leftVariant * GarmentLength.VARIANTS + rightVariant;
+        return variants[Math.min(index, variants.length - 1)];
+    }
+
+    /**
+     * The armor texture for one of the garment material's tint layers. Legs
+     * (socks) use the inner texture, chest (mittens) the outer, matching
+     * {@link net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer}'s
+     * {@code usesInnerModel} rule.
+     */
+    static ResourceLocation armorTexture(ItemStack stack, int layerIdx) {
+        ArmorItem item = (ArmorItem) stack.getItem();
+        boolean inner = item.getType() == ArmorItem.Type.LEGGINGS;
+        return item.getMaterial().value().layers().get(layerIdx).texture(inner);
+    }
+
+    /** Replica of {@code HumanoidArmorLayer.setPartVisibility}. */
+    static void setPartVisibility(HumanoidModel<?> model, EquipmentSlot slot) {
+        model.setAllVisible(false);
+        switch (slot) {
+            case CHEST -> {
+                model.body.visible = true;
+                model.rightArm.visible = true;
+                model.leftArm.visible = true;
+            }
+            case LEGS -> {
+                model.body.visible = true;
+                model.rightLeg.visible = true;
+                model.leftLeg.visible = true;
+            }
+            case FEET -> {
+                model.rightLeg.visible = true;
+                model.leftLeg.visible = true;
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** The vanilla armor slot a garment stack covers (legs for socks, chest for mittens). */
+    static EquipmentSlot armorSlotFor(ItemStack stack) {
+        return stack.is(FemboycraftItems.MITTENS.get())
+                || stack.is(FemboycraftItems.DEBUG_MITTENS.get()) ? EquipmentSlot.CHEST : EquipmentSlot.LEGS;
     }
 
     /**

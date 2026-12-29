@@ -47,7 +47,7 @@ import java.util.List;
 public class DyeingLoomMenu extends AbstractContainerMenu {
 
     /** Index of the read-only result slot in this menu's slot list. */
-    public static final int RESULT_SLOT = 3;
+    public static final int RESULT_SLOT = 4;
 
     /** Button ids for the left and right length bars (n = 0..100 each). */
     public static final int LENGTH_BUTTON_BASE_LEFT = 200;
@@ -55,6 +55,9 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
     public static final int LENGTH_BUTTON_COUNT = GarmentLength.MAX - GarmentLength.MIN + 1;
     public static final int LENGTH_BUTTON_LEFT_LAST = LENGTH_BUTTON_BASE_LEFT + LENGTH_BUTTON_COUNT - 1;
     public static final int LENGTH_BUTTON_RIGHT_LAST = LENGTH_BUTTON_BASE_RIGHT + LENGTH_BUTTON_COUNT - 1;
+
+    /** One material item covers this many percent of length growth (per side). */
+    public static final int MATERIAL_PER_STEP_PERCENT = GarmentLength.STEP;
 
     private static final int DATA_LEFT = 0;
     private static final int DATA_RIGHT = 1;
@@ -108,8 +111,17 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
         this.addSlot(new DyeSlot(container, DyeingLoomBlockEntity.PRIMARY_DYE_SLOT, 26, 18));
         this.addSlot(new DyeSlot(container, DyeingLoomBlockEntity.SECONDARY_DYE_SLOT, 44, 18));
 
+        // Material slot: wool/string in to grow the garment, white wool out
+        // when it is shrunk. Settled when the result is taken.
+        this.addSlot(new Slot(container, DyeingLoomBlockEntity.MATERIAL_SLOT, 62, 18) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return DyeingLoomBlockEntity.isMaterial(stack);
+            }
+        });
+
         // Read-only result slot: the live preview of the customised garment.
-        this.addSlot(new Slot(resultInventory, 0, 62, 18) {
+        this.addSlot(new Slot(resultInventory, 0, 80, 18) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
@@ -122,7 +134,12 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
                 // broadcastChanges recomputing the slot).
                 ItemStack garment = DyeingLoomMenu.this.container
                         .getItem(DyeingLoomBlockEntity.GARMENT_SLOT);
-                return !garment.isEmpty() && DyeingLoomBlockEntity.isGarment(garment);
+                if (garment.isEmpty() || !DyeingLoomBlockEntity.isGarment(garment)) {
+                    return false;
+                }
+                // Growing the garment costs material; refuse if there is not
+                // enough wool/string in the material slot.
+                return saraycore$materialShortfall(garment) <= 0;
             }
 
             @Override
@@ -296,8 +313,9 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Consumes one garment and one of each dye that is present after the
-     * result is taken, then refreshes the preview.
+     * Consumes one garment, one of each dye that is present, and the material
+     * needed to grow the garment (or deposits the cut-off as white wool when
+     * shrinking) after the result is taken, then refreshes the preview.
      */
     private void saraycore$onResultTaken(int taken) {
         if (taken <= 0) {
@@ -305,6 +323,9 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
         }
         ItemStack garment = this.container.getItem(DyeingLoomBlockEntity.GARMENT_SLOT);
         if (!garment.isEmpty()) {
+            int growth = saraycore$growthSteps(garment);
+            int shrink = saraycore$shrinkSteps(garment);
+            saraycore$settleMaterial(growth * taken, shrink * taken);
             garment.shrink(taken);
             this.container.setChanged();
         }
@@ -322,6 +343,72 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
         this.getSlot(RESULT_SLOT).set(ItemStack.EMPTY);
         this.saraycore$recomputeResult();
         this.broadcastChanges();
+    }
+
+    /**
+     * Material items still needed in the material slot to cover the growth
+     * implied by the current bar selection. {@code <= 0} means there is
+     * enough (or the garment is being shrunk, which needs no input).
+     */
+    private int saraycore$materialShortfall(ItemStack garment) {
+        return saraycore$growthSteps(garment) - saraycore$materialAvailable();
+    }
+
+    /** Total material items sitting in the material slot. */
+    private int saraycore$materialAvailable() {
+        ItemStack mat = this.container.getItem(DyeingLoomBlockEntity.MATERIAL_SLOT);
+        return mat.getCount();
+    }
+
+    /**
+     * How many {@link #MATERIAL_PER_STEP_PERCENT} steps the current selection
+     * grows the garment by, summed over both sides (never negative).
+     */
+    private int saraycore$growthSteps(ItemStack garment) {
+        GarmentLength.Lengths old = GarmentLength.of(garment);
+        int dl = Math.max(0, this.leftLength() - old.left());
+        int dr = Math.max(0, this.rightLength() - old.right());
+        return (dl + dr) / MATERIAL_PER_STEP_PERCENT;
+    }
+
+    /** Steps the selection shrinks the garment by (never negative). */
+    private int saraycore$shrinkSteps(ItemStack garment) {
+        GarmentLength.Lengths old = GarmentLength.of(garment);
+        int dl = Math.max(0, old.left() - this.leftLength());
+        int dr = Math.max(0, old.right() - this.rightLength());
+        return (dl + dr) / MATERIAL_PER_STEP_PERCENT;
+    }
+
+    /**
+     * Consumes {@code needed} material items from the material slot (any
+     * wool/string) and deposits {@code surplus} white wool into it, capping
+     * both at what actually fits.
+     */
+    private void saraycore$settleMaterial(int needed, int surplus) {
+        if (needed > 0) {
+            ItemStack mat = this.container.getItem(DyeingLoomBlockEntity.MATERIAL_SLOT);
+            int take = Math.min(mat.getCount(), needed);
+            if (take > 0) {
+                mat.shrink(take);
+                this.container.setChanged();
+            }
+        }
+        if (surplus > 0) {
+            ItemStack mat = this.container.getItem(DyeingLoomBlockEntity.MATERIAL_SLOT);
+            ItemStack output = new ItemStack(net.minecraft.world.item.Items.WHITE_WOOL, surplus);
+            if (mat.isEmpty()) {
+                this.container.setItem(DyeingLoomBlockEntity.MATERIAL_SLOT, output);
+            } else if (mat.is(net.minecraft.world.item.Items.WHITE_WOOL)) {
+                int room = mat.getMaxStackSize() - mat.getCount();
+                int add = Math.min(room, surplus);
+                if (add > 0) {
+                    mat.grow(add);
+                    this.container.setChanged();
+                }
+            }
+            // If the slot holds a non-white-wool material, the cut-off is
+            // discarded — the player chose to feed it coloured wool.
+        }
     }
 
     /**
@@ -430,6 +517,11 @@ public class DyeingLoomMenu extends AbstractContainerMenu {
                     DyeingLoomBlockEntity.PRIMARY_DYE_SLOT + 1, false)
                     && !this.moveItemStackTo(stack, DyeingLoomBlockEntity.SECONDARY_DYE_SLOT,
                             DyeingLoomBlockEntity.SECONDARY_DYE_SLOT + 1, false)) {
+                return ItemStack.EMPTY;
+            }
+        } else if (DyeingLoomBlockEntity.isMaterial(stack)) {
+            if (!this.moveItemStackTo(stack, DyeingLoomBlockEntity.MATERIAL_SLOT,
+                    DyeingLoomBlockEntity.MATERIAL_SLOT + 1, false)) {
                 return ItemStack.EMPTY;
             }
         } else {

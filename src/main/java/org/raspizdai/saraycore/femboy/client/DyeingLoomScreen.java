@@ -5,6 +5,7 @@ import javax.annotation.Nullable;
 import org.lwjgl.glfw.GLFW;
 import org.raspizdai.saraycore.SarayCore;
 import org.raspizdai.saraycore.femboy.FemboycraftItems;
+import org.raspizdai.saraycore.femboy.GarmentColors;
 import org.raspizdai.saraycore.femboy.GarmentLength;
 import org.raspizdai.saraycore.femboy.block.DyeingLoomBlockEntity;
 import org.raspizdai.saraycore.femboy.menu.DyeingLoomMenu;
@@ -59,9 +60,9 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
     private static final int BAR_LABEL_X = BAR_X + BAR_WIDTH + 2;
 
     // 3D armor-stand preview on the right half.
-    private static final int PREVIEW_X = 96;
+    private static final int PREVIEW_X = 100;
     private static final int PREVIEW_Y = 14;
-    private static final int PREVIEW_W = 72;
+    private static final int PREVIEW_W = 68;
     private static final int PREVIEW_H = 60;
     private static final int PREVIEW_SCALE = 28;
 
@@ -87,6 +88,15 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
         super(menu, playerInventory, title);
         this.imageWidth = WIDTH;
         this.imageHeight = HEIGHT;
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        // 1.21.1 container screens no longer render slot tooltips from inside
+        // render(), so surface them here — our renderTooltip adds the empty-
+        // slot / bar hints on top of the vanilla item tooltip.
+        this.renderTooltip(graphics, mouseX, mouseY);
     }
 
     /** Widget clicks go through vanilla's container-button channel. */
@@ -230,7 +240,7 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
     private Component saraycore$emptySlotHint(int mouseX, int mouseY) {
         for (int i = 0; i < this.menu.slots.size(); i++) {
             Slot slot = this.menu.slots.get(i);
-            if (i > DyeingLoomBlockEntity.SECONDARY_DYE_SLOT || slot.hasItem()) {
+            if (i > DyeingLoomBlockEntity.MATERIAL_SLOT || slot.hasItem()) {
                 continue;
             }
             int x = this.leftPos + slot.x - 1;
@@ -241,7 +251,9 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
                             Component.translatable("gui.saraycore.dyeing_loom.garment_hint");
                     case DyeingLoomBlockEntity.PRIMARY_DYE_SLOT ->
                             Component.translatable("gui.saraycore.dyeing_loom.primary_dye_hint");
-                    default -> Component.translatable("gui.saraycore.dyeing_loom.secondary_dye_hint");
+                    case DyeingLoomBlockEntity.SECONDARY_DYE_SLOT ->
+                            Component.translatable("gui.saraycore.dyeing_loom.secondary_dye_hint");
+                    default -> Component.translatable("gui.saraycore.dyeing_loom.material_hint");
                 };
             }
         }
@@ -277,40 +289,76 @@ public class DyeingLoomScreen extends AbstractContainerScreen<DyeingLoomMenu> {
 
     private void saraycore$drawPreview(GuiGraphics graphics) {
         ItemStack result = this.menu.getSlot(DyeingLoomMenu.RESULT_SLOT).getItem();
-        if (result.isEmpty()) {
-            this.previewStack = ItemStack.EMPTY;
-            return;
-        }
         if (this.minecraft == null || this.minecraft.level == null) {
             return;
         }
         if (this.previewStand == null) {
             this.previewStand = EntityType.ARMOR_STAND.create(this.minecraft.level);
             if (this.previewStand != null) {
-                // Invisible + no base plate: only the equipped garment renders,
-                // not the wooden stand / stone slab base, so the preview reads
-                // as "armor worn" instead of "stand holding blocks".
-                this.previewStand.setInvisible(true);
+                // Visible stand (so the mannequin reads as a body, not just
+                // floating armour), arms shown for the mittens, no stone base
+                // plate to keep the silhouette clean.
+                this.previewStand.setInvisible(false);
                 this.previewStand.setNoBasePlate(true);
                 this.previewStand.setShowArms(true);
                 this.previewStand.setPos(0, 0, 0);
             }
         }
         if (this.previewStand != null) {
-            // Re-equip only when the previewed stack actually changes.
-            if (!ItemStack.matches(result, this.previewStack)) {
-                this.previewStack = result.copy();
-                this.previewStand.setItemSlot(equipmentSlotFor(result), result);
+            if (result.isEmpty()) {
+                // No garment: clear everything the stand was wearing so a
+                // previously previewed piece does not linger.
+                if (!this.previewStack.isEmpty()) {
+                    this.previewStack = ItemStack.EMPTY;
+                    this.previewStand.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+                    this.previewStand.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                }
+            } else {
+                // The result may be a Curios-only garment that an armor stand
+                // cannot equip into a Curios slot, so the preview wears a
+                // hidden vanilla-armor copy (debug_socks / debug_mittens)
+                // carrying the result's colours and lengths. Clear both
+                // armour slots first so switching from socks to mittens (or
+                // vice versa) does not leave the old piece on the stand.
+                ItemStack debugStack = saraycore$debugCopyOf(result);
+                if (!ItemStack.isSameItemSameComponents(debugStack, this.previewStack)) {
+                    this.previewStack = debugStack;
+                    this.previewStand.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+                    this.previewStand.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                    this.previewStand.setItemSlot(equipmentSlotFor(result), debugStack);
+                }
             }
-            int x1 = this.leftPos + PREVIEW_X;
-            int y1 = this.topPos + PREVIEW_Y;
-            InventoryScreen.renderEntityInInventoryFollowsAngle(
-                    graphics,
-                    x1, y1, x1 + PREVIEW_W, y1 + PREVIEW_H,
-                    PREVIEW_SCALE, 0.0F,
-                    -0.4F, 0.0F,
-                    this.previewStand);
+            if (!result.isEmpty()) {
+                int x1 = this.leftPos + PREVIEW_X;
+                int y1 = this.topPos + PREVIEW_Y;
+                InventoryScreen.renderEntityInInventoryFollowsAngle(
+                        graphics,
+                        x1, y1, x1 + PREVIEW_W, y1 + PREVIEW_H,
+                        PREVIEW_SCALE, 0.0F,
+                        -0.4F, 0.0F,
+                        this.previewStand);
+            }
         }
+    }
+
+    /**
+     * A one-stack debug-item copy of the result, carrying the result's
+     * {@link GarmentColors} and {@link GarmentLength} so the armor-stand
+     * model and tints match the previewed garment.
+     */
+    private static ItemStack saraycore$debugCopyOf(ItemStack result) {
+        ItemStack debug = new ItemStack(saraycore$debugItemFor(result));
+        GarmentColors.set(debug, GarmentColors.of(result));
+        GarmentLength.Lengths lengths = GarmentLength.of(result);
+        GarmentLength.set(debug, lengths.left(), lengths.right());
+        return debug;
+    }
+
+    private static net.minecraft.world.item.Item saraycore$debugItemFor(ItemStack result) {
+        if (result.is(FemboycraftItems.MITTENS.get())) {
+            return FemboycraftItems.DEBUG_MITTENS.get();
+        }
+        return FemboycraftItems.DEBUG_SOCKS.get();
     }
 
     private static EquipmentSlot equipmentSlotFor(ItemStack stack) {

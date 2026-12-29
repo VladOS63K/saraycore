@@ -70,6 +70,17 @@ if (!ocJar.exists()) {
     throw new GradleException("Missing ${ocJar}: copy the OpenComputers 1.9.4-dev.429 jar into libs/.")
 }
 
+// Curios API jar, vendored like OC. Only the -api artifact is needed at compile
+// time; Curios is an OPTIONAL runtime mod, so it is deliberately NOT on the
+// runtime classpath here — the GameTest server and dev runs exercise the
+// no-Curios code path (garments behave as vanilla armor). All Curios-touching
+// code is guarded by ModList.isLoaded("curios") and lives in a class loaded
+// only when Curios is present, so a missing jar never throws at runtime.
+def curiosJar = file("libs/curios-neoforge-${curios_version}-api.jar")
+if (!curiosJar.exists()) {
+    throw new GradleException("Missing ${curiosJar}: copy the Curios ${curios_version} api jar into libs/.")
+}
+
 dependencies {
     // --- OpenComputers integration -----------------------------------------
     // Compile against the full named jar (mixin targets + API). The API-only
@@ -85,6 +96,11 @@ dependencies {
     compileOnly(files("libs/opencomputers-1.9.4-dev.429.jar"))
     // Load OpenComputers in the dev runs so our mixins actually apply.
     runtimeOnly(files("libs/opencomputers-1.9.4-dev.429.jar"))
+
+    // --- Curios integration (optional) ------------------------------------
+    // Compile against the public API only. Not on runtime classpath: see the
+    // curiosJar note above.
+    compileOnly(files("libs/curios-neoforge-${curios_version}-api.jar"))
     // Sources are optional but handy for IDE navigation against the cloned
     // source in ../OpenComputers. Add the sources jar to your IDE classpath if
     // you want it; it is not required for the build.

@@ -47,6 +47,19 @@ public final class FemboycraftClient {
                     FemboycraftClient::garmentLength);
             ItemProperties.register(FemboycraftItems.MITTENS.get(), property,
                     FemboycraftClient::garmentLength);
+            // Debug copies use the same override predicate so their icon (and
+            // thus the armor-stand model lookup) picks the right length variant.
+            ItemProperties.register(FemboycraftItems.DEBUG_SOCKS.get(), property,
+                    FemboycraftClient::garmentLength);
+            ItemProperties.register(FemboycraftItems.DEBUG_MITTENS.get(), property,
+                    FemboycraftClient::garmentLength);
+            // Register the Curios renderer (renders the garment on the player
+            // when worn in a Curios slot) only when Curios is loaded. The
+            // receiver class imports Curios client API, so it must be class-
+            // loaded only when Curios is present.
+            if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
+                FemboycraftCuriosClient.register();
+            }
         });
     }
 
@@ -58,6 +71,8 @@ public final class FemboycraftClient {
     public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
         event.register(FemboycraftClient::garmentTint, FemboycraftItems.PROGRAMMING_SOCKS.get());
         event.register(FemboycraftClient::garmentTint, FemboycraftItems.MITTENS.get());
+        event.register(FemboycraftClient::garmentTint, FemboycraftItems.DEBUG_SOCKS.get());
+        event.register(FemboycraftClient::garmentTint, FemboycraftItems.DEBUG_MITTENS.get());
     }
 
     /** Layer 0 = primary colour, layer 1 = secondary; -1 leaves a layer plain. */

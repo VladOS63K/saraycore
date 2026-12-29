@@ -20,10 +20,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.raspizdai.saraycore.femboy.init.FemboycraftBlocks;
 
 /**
- * Block entity for the Dyeing Loom: a single garment slot.
+ * Block entity for the Dyeing Loom.
  *
- * <p>Nothing else is stored — the palette never lives on the loom, it is
- * written onto the garment itself when Apply is pressed.</p>
+ * <p>Persists the garment being customised, the two dye inputs and a material
+ * slot. The material slot is bidirectional: wool/string is consumed from it
+ * when the garment is grown, and white wool is deposited into it when the
+ * garment is shrunk (the cut-off fabric). The palette itself is never stored
+ * on the loom — it is written onto the garment when the result is taken.</p>
  */
 public class DyeingLoomBlockEntity extends BlockEntity implements Container, MenuProvider {
 
@@ -34,7 +37,8 @@ public class DyeingLoomBlockEntity extends BlockEntity implements Container, Men
     public static final int GARMENT_SLOT = 0;
     public static final int PRIMARY_DYE_SLOT = 1;
     public static final int SECONDARY_DYE_SLOT = 2;
-    public static final int SLOT_COUNT = 3;
+    public static final int MATERIAL_SLOT = 3;
+    public static final int SLOT_COUNT = 4;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
 
@@ -129,5 +133,14 @@ public class DyeingLoomBlockEntity extends BlockEntity implements Container, Men
     /** Only dyes go in the dye slot. */
     public static boolean isDye(ItemStack stack) {
         return stack.getItem() instanceof net.minecraft.world.item.DyeItem;
+    }
+
+    /** Material (any wool or string) feeds the length-grow / shrink exchange. */
+    public static boolean isMaterial(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        return stack.is(net.minecraft.tags.ItemTags.WOOL)
+                || stack.is(net.minecraft.world.item.Items.STRING);
     }
 }

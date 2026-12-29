@@ -41,3 +41,6 @@ repo/
 
 # Local helper: commits + pushes with an auto-generated message.
 commit.sh
+
+# Agent session transcripts
+session-*.json
