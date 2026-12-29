@@ -37,5 +37,11 @@
   "saraycore.configuration.magicNumberIntroduction": "Magic Number Text",
   "saraycore.configuration.magicNumber": "Magic Number",
   "curios.identifier.feet": "Feet",
-  "gui.saraycore.dyeing_loom.material_hint": "Material (wool/string): in to grow, out when shrinking"
+  "gui.saraycore.dyeing_loom.material_hint": "Material (wool/string): in to grow, out when shrinking",
+  "command.saraycore.profiler.started": "SarayCore profiler started for %s s. Use /saraycore profiler stop to finish early.",
+  "command.saraycore.profiler.started_client": "SarayCore client profiler started for %s s (this server runs no SarayCore). Use /saraycore profiler stop to finish early.",
+  "command.saraycore.profiler.already_running": "A profiler session is already running.",
+  "command.saraycore.profiler.not_running": "No profiler session is running.",
+  "command.saraycore.profiler.stopped": "Profiler report saved to %s",
+  "command.saraycore.profiler.status": "Profiling: %s s of %s s elapsed"
 }

@@ -44,3 +44,6 @@ commit.sh
 
 # Agent session transcripts
 session-*.json
+
+# Uploaded modpack used for profiling (not part of the mod)
+mods/

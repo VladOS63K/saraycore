@@ -30,9 +30,20 @@ public final class SarayCorePayloads {
                 SarayCorePackets.ServerTps.TYPE,
                 SarayCorePackets.ServerTps.STREAM_CODEC,
                 SarayCorePayloads::handleServerTps);
+        event.registrar("1").playToClient(
+                SarayCorePackets.PerfToggle.TYPE,
+                SarayCorePackets.PerfToggle.STREAM_CODEC,
+                SarayCorePayloads::handlePerfToggle);
     }
 
     private static void handleServerTps(SarayCorePackets.ServerTps payload, IPayloadContext context) {
         TpsSample.set(payload.tps());
+    }
+
+    private static void handlePerfToggle(SarayCorePackets.PerfToggle payload, IPayloadContext context) {
+        // Runs on the client only: the client profiler classes are resolved
+        // inside the lambda, so a dedicated server never touches them.
+        context.enqueueWork(() -> org.raspizdai.saraycore.perf.client.ClientPerfBridge
+                .toggle(payload.start(), payload.seconds()));
     }
 }

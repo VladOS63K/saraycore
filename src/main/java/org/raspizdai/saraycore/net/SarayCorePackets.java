@@ -8,9 +8,12 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 /**
  * Networking for SarayCore's OpenComputers tape-drive UX.
@@ -102,6 +105,39 @@ public final class SarayCorePackets {
         @Override
         public Type<? extends CustomPacketPayload> type() {
             return TYPE;
+        }
+    }
+
+    /**
+     * Starts or stops the client-side half of the profiler.
+     *
+     * <p>When SarayCore is installed on the server, {@code /saraycore profiler}
+     * is a server command, so the client half cannot be driven from the
+     * client; the server sends this instead and the client records FPS, frame
+     * times and its own render-thread samples.</p>
+     */
+    public record PerfToggle(boolean start, int seconds) implements CustomPacketPayload {
+        public static final Type<PerfToggle> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(SarayCore.MODID, "perf_toggle"));
+
+        public static final StreamCodec<FriendlyByteBuf, PerfToggle> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, PerfToggle::start,
+                ByteBufCodecs.VAR_INT, PerfToggle::seconds,
+                PerfToggle::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Sends the profiler control packet to every player that can receive it. */
+    public static void sendPerfToggle(MinecraftServer server, boolean start, int seconds) {
+        PerfToggle payload = new PerfToggle(start, seconds);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (NetworkRegistry.hasChannel(player.connection, PerfToggle.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, payload);
+            }
         }
     }
 }

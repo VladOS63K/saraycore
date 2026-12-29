@@ -35,5 +35,7 @@ public class SarayCoreClient {
         org.raspizdai.saraycore.client.TapeSeekSoundHandler.stopAll();
         // Drops the last server's TPS sample: the next world may not send one.
         org.raspizdai.saraycore.net.TpsSample.reset();
+        // A profiler session cannot outlive the world it was recording.
+        org.raspizdai.saraycore.perf.client.ClientPerf.abort();
     }
 }
