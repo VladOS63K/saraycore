@@ -12,8 +12,6 @@ import net.minecraft.client.resources.sounds.AbstractSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundSource;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -26,7 +24,6 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * triggered it — GUI button, redstone, ...) and this handler turns it into a
  * looping positional sound that plays for the whole seek.</p>
  */
-@EventBusSubscriber(modid = SarayCore.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class TapeSeekSoundHandler {
     private static final Map<BlockPos, SeekLoopSound> ACTIVE = new HashMap<>();
 

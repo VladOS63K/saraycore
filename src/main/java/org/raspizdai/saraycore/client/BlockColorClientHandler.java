@@ -6,8 +6,6 @@ import org.raspizdai.saraycore.oc.audio.SarayCoreColored;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
@@ -18,7 +16,6 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * happened on rejoin). After storing the color this handler marks the
  * containing section dirty so the dye shows up immediately.</p>
  */
-@EventBusSubscriber(modid = SarayCore.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class BlockColorClientHandler {
 
     private BlockColorClientHandler() {
