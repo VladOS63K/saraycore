@@ -34,6 +34,21 @@ public class Config {
             .comment("A list of items to log on common setup.")
             .defineListAllowEmpty("items", List.of("minecraft:iron_ingot"), () -> "", Config::validateItemName);
 
+    // --- Create: Loconautics knuckle coupler ---------------------------------
+    // Both of these only ever reduce the correction the coupler asks for, so
+    // raising them towards the stock values cannot make the solver weaker than
+    // vanilla Loconautics would be.
+    public static final ModConfigSpec.DoubleValue KNUCKLE_MAX_BIAS_SPEED = BUILDER
+            .comment("Maximum gap-correction speed (blocks/s) the knuckle coupler may ask for.",
+                    "Stock raises this to 6 blocks/s on a deep gap error, which shoves a",
+                    "coupled train around on fast curves; 1.0 keeps the correction gentle.")
+            .defineInRange("knuckleMaxBiasSpeed", 1.0, 0.05, 6.0);
+
+    public static final ModConfigSpec.DoubleValue KNUCKLE_MAX_DS_PER_STEP = BUILDER
+            .comment("Maximum speed change (blocks/s) one physics step of the knuckle coupler",
+                    "may apply to a single car. Stock uses 40.")
+            .defineInRange("knuckleMaxDsPerStep", 2.0, 0.1, 40.0);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     private static boolean validateItemName(final Object obj) {

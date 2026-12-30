@@ -57,6 +57,9 @@ config="saraycore.mixins.json"
 [[mixins]]
 config="saraycore.oc.mixins.json"
 
+[[mixins]]
+config="saraycore.loconautics.mixins.json"
+
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.
 #[[mixins]]
 #config="${mod_id}.mixins.json"
@@ -109,6 +112,15 @@ config="saraycore.oc.mixins.json"
 # so Curios' slot registry exists before our tag lookups run.
 [[dependencies.${mod_id}]]
     modId="curios"
+    type="optional"
+    ordering="AFTER"
+    side="BOTH"
+
+# Create: Loconautics: when present, SarayCore caps the knuckle coupler's gap
+# correction so a coupled pair on a fast curve cannot be shoved around. The
+# mixin config is required=false, so a pack without Loconautics just skips it.
+[[dependencies.${mod_id}]]
+    modId="loconautics"
     type="optional"
     ordering="AFTER"
     side="BOTH"
