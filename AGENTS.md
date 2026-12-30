@@ -6,9 +6,10 @@ lives in `src/main/java/org/raspizdai/saraycore/oc/`.
 
 ## Conventions
 
-- Versioning: `MAJOR.MINOR.PATCH` in `gradle.properties` (`mod_version`),
-  omit trailing `.0`. Bump on every update. `./gradlew build` archives the
-  jar into `releases/` via the `archiveRelease` task — keep old versions.
+- Versioning: `MAJOR.MINOR.FPATCH` in `gradle.properties` (`mod_version`),
+  where FPATCH is a fix/patch number: `1.31`, `1.31.1` — never `1.31.0`.
+  Bump on every update. `./gradlew build` archives the jar into `releases/`
+  via the `archiveRelease` task — keep old versions.
 - The user tests in-game manually. Do NOT run the Minecraft client; prefer
   headless verification (GameTest) and keep timeouts short.
 - OpenComputers is vendored as `libs/opencomputers-1.9.4-dev.429.jar`
