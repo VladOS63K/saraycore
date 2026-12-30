@@ -47,3 +47,7 @@ session-*.json
 
 # Uploaded modpack used for profiling (not part of the mod)
 mods/
+
+# Local serving tooling: script is versioned, logs/pids are not
+tools/*.log
+tools/*.pid
