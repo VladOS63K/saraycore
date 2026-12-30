@@ -13,11 +13,9 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundSource;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
@@ -67,15 +65,14 @@ public final class TapeSeekSoundHandler {
         });
     }
 
-    @SubscribeEvent
-    public static void onRegisterPayloadHandlers(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(
-                SarayCorePackets.TapeSeek.TYPE,
-                SarayCorePackets.TapeSeek.STREAM_CODEC,
-                TapeSeekSoundHandler::handle);
-    }
-
-    private static void handle(SarayCorePackets.TapeSeek payload, IPayloadContext context) {
+    /**
+     * Payload handler registered from the common {@code SarayCorePayloads}.
+     *
+     * <p>The channel has to be declared on both sides: a channel that exists
+     * only on the client makes NeoForge refuse the handshake with "this
+     * channel is missing on the server side".</p>
+     */
+    public static void handle(SarayCorePackets.TapeSeek payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             Minecraft minecraft = Minecraft.getInstance();
             if (minecraft.getSoundManager() == null) {

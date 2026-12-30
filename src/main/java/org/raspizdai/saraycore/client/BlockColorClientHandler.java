@@ -7,9 +7,7 @@ import org.raspizdai.saraycore.oc.audio.SarayCoreColored;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
@@ -26,15 +24,11 @@ public final class BlockColorClientHandler {
     private BlockColorClientHandler() {
     }
 
-    @SubscribeEvent
-    public static void onRegisterPayloadHandlers(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(
-                SarayCorePackets.BlockColor.TYPE,
-                SarayCorePackets.BlockColor.STREAM_CODEC,
-                BlockColorClientHandler::handle);
-    }
-
-    private static void handle(SarayCorePackets.BlockColor payload, IPayloadContext context) {
+    /**
+     * Payload handler registered from the common {@code SarayCorePayloads} —
+     * the channel must exist on the server too, or the handshake is refused.
+     */
+    public static void handle(SarayCorePackets.BlockColor payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             Minecraft minecraft = Minecraft.getInstance();
             Level level = minecraft.level;

@@ -34,6 +34,27 @@ public final class SarayCorePayloads {
                 SarayCorePackets.PerfToggle.TYPE,
                 SarayCorePackets.PerfToggle.STREAM_CODEC,
                 SarayCorePayloads::handlePerfToggle);
+        // These two used to be declared by the client-only handlers. A channel
+        // declared on just one side fails the handshake ("this channel is
+        // missing on the server side"), so every payload is declared here, on
+        // both sides, and the client classes are only touched from the
+        // handler, which never runs on a dedicated server.
+        event.registrar("1").playToClient(
+                SarayCorePackets.TapeSeek.TYPE,
+                SarayCorePackets.TapeSeek.STREAM_CODEC,
+                SarayCorePayloads::handleTapeSeek);
+        event.registrar("1").playToClient(
+                SarayCorePackets.BlockColor.TYPE,
+                SarayCorePackets.BlockColor.STREAM_CODEC,
+                SarayCorePayloads::handleBlockColor);
+    }
+
+    private static void handleTapeSeek(SarayCorePackets.TapeSeek payload, IPayloadContext context) {
+        org.raspizdai.saraycore.client.TapeSeekSoundHandler.handle(payload, context);
+    }
+
+    private static void handleBlockColor(SarayCorePackets.BlockColor payload, IPayloadContext context) {
+        org.raspizdai.saraycore.client.BlockColorClientHandler.handle(payload, context);
     }
 
     private static void handleServerTps(SarayCorePackets.ServerTps payload, IPayloadContext context) {
