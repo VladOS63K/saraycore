@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Serve the newest SarayCore release jar on 0.0.0.0:8890 at /.
+"""Serve the newest SarayCore release jar on 0.0.0.0:8890.
+
+/ redirects to /<jar name>, so a plain wget of the bare host saves the jar
+under its real name instead of index.html (wget only honours
+Content-Disposition with --content-disposition).
 
 The jar is resolved per request, so dropping a newer build into
 ~/saraycore/releases is picked up without restarting this server.
@@ -46,6 +50,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path is None:
             self.send_response(404)
             self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        name = os.path.basename(path)
+        # Anything that is not already the jar's own path bounces to it, so
+        # the URL carries the file name and wget/curl keep it without flags.
+        if self.path.split("?", 1)[0] != "/" + name:
+            self.send_response(302)
+            self.send_header("Location", "/" + name)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
