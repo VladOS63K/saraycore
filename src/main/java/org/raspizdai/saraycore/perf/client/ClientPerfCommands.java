@@ -7,13 +7,16 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.raspizdai.saraycore.SarayCore;
+import org.raspizdai.saraycore.net.SarayCorePackets;
 
 /**
  * Client-local {@code /saraycore profiler start|stop|status}.
@@ -31,10 +34,14 @@ public final class ClientPerfCommands {
 
     @SubscribeEvent
     static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
-        // Server commands are merged into the client dispatcher before this
-        // event fires; if the server runs SarayCore it owns the command and we
-        // must not shadow it.
-        if (event.getDispatcher().getRoot().getChild("saraycore") != null) {
+        // The dispatcher handed to this event does NOT contain the server's
+        // commands (NeoForge posts the event with a fresh, empty dispatcher and
+        // merges those into the server tree afterwards), so checking for a
+        // "saraycore" node always came back empty and the client command ended
+        // up shadowing the server's. Ask the connection instead: a negotiated
+        // SarayCore payload channel means the server runs the mod and owns the
+        // command.
+        if (serverRunsSarayCore()) {
             return;
         }
         event.getDispatcher().register(literal("saraycore")
@@ -46,6 +53,15 @@ public final class ClientPerfCommands {
                                                 IntegerArgumentType.getInteger(ctx, "seconds")))))
                         .then(literal("stop").executes(ctx -> stop(ctx.getSource())))
                         .then(literal("status").executes(ctx -> status(ctx.getSource())))));
+    }
+
+    /** True when the server we are connected to negotiated SarayCore's channel. */
+    private static boolean serverRunsSarayCore() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() == null) {
+            return false;
+        }
+        return NetworkRegistry.hasChannel(mc.getConnection(), SarayCorePackets.PerfToggle.TYPE.id());
     }
 
     private static int start(CommandSourceStack source, int seconds) {
