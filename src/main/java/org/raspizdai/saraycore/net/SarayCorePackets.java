@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Networking for SarayCore's OpenComputers tape-drive UX.
@@ -131,13 +132,21 @@ public final class SarayCorePackets {
         }
     }
 
-    /** Sends the profiler control packet to every player that can receive it. */
-    public static void sendPerfToggle(MinecraftServer server, boolean start, int seconds) {
+    /**
+     * Sends the profiler control packet to one player, or to every player when
+     * {@code target} is null. Connections that did not negotiate the channel
+     * are skipped. Returns how many clients were actually reached.
+     */
+    public static int sendPerfToggle(MinecraftServer server, @Nullable ServerPlayer target,
+            boolean start, int seconds) {
         PerfToggle payload = new PerfToggle(start, seconds);
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+        int sent = 0;
+        for (ServerPlayer player : target != null ? java.util.List.of(target) : server.getPlayerList().getPlayers()) {
             if (NetworkRegistry.hasChannel(player.connection, PerfToggle.TYPE.id())) {
                 PacketDistributor.sendToPlayer(player, payload);
+                sent++;
             }
         }
+        return sent;
     }
 }

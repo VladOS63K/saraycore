@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -19,13 +20,14 @@ import org.raspizdai.saraycore.SarayCore;
 import org.raspizdai.saraycore.net.SarayCorePackets;
 
 /**
- * Client-local {@code /saraycore profiler start|stop|status}.
+ * Client-local fallback for {@code /saraycore client profiler start|stop|status}.
  *
- * <p>Only registered when the server does <em>not</em> provide
- * {@code /saraycore} itself — i.e. when you join a server that does not have
- * SarayCore installed. In that case the client is the only side that can
- * record anything, so this command drives the client-side profiler directly
- * and never touches the server.</p>
+ * <p>Only registered when the server does <em>not</em> run SarayCore: there the
+ * client is the only side that can record anything, so this command drives the
+ * client-side profiler directly and never talks to the server. When the server
+ * does run SarayCore it owns the whole {@code /saraycore} tree (and forwards
+ * {@code client} requests with a payload), so this class stays out of the way
+ * and the {@code server} branch just explains why it cannot do anything.</p>
  */
 @EventBusSubscriber(modid = SarayCore.MODID, value = Dist.CLIENT)
 public final class ClientPerfCommands {
@@ -34,25 +36,32 @@ public final class ClientPerfCommands {
 
     @SubscribeEvent
     static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
-        // The dispatcher handed to this event does NOT contain the server's
-        // commands (NeoForge posts the event with a fresh, empty dispatcher and
-        // merges those into the server tree afterwards), so checking for a
-        // "saraycore" node always came back empty and the client command ended
-        // up shadowing the server's. Ask the connection instead: a negotiated
-        // SarayCore payload channel means the server runs the mod and owns the
-        // command.
+        // The dispatcher handed to this event is empty — NeoForge merges client
+        // commands into the server's tree afterwards — so the server's own
+        // commands cannot be seen here. A negotiated SarayCore payload channel
+        // is the reliable sign that the server runs the mod and owns the tree.
         if (serverRunsSarayCore()) {
             return;
         }
-        event.getDispatcher().register(literal("saraycore")
+        LiteralArgumentBuilder<CommandSourceStack> serverUnavailable = literal("server")
                 .then(literal("profiler")
-                        .then(literal("start")
-                                .executes(ctx -> start(ctx.getSource(), ClientPerf.DEFAULT_SECONDS))
-                                .then(argument("seconds", IntegerArgumentType.integer(1, ClientPerf.MAX_SECONDS))
-                                        .executes(ctx -> start(ctx.getSource(),
-                                                IntegerArgumentType.getInteger(ctx, "seconds")))))
-                        .then(literal("stop").executes(ctx -> stop(ctx.getSource())))
-                        .then(literal("status").executes(ctx -> status(ctx.getSource())))));
+                        .executes(ctx -> serverUnavailable(ctx.getSource()))
+                        .then(literal("start").executes(ctx -> serverUnavailable(ctx.getSource())))
+                        .then(literal("stop").executes(ctx -> serverUnavailable(ctx.getSource())))
+                        .then(literal("status").executes(ctx -> serverUnavailable(ctx.getSource()))));
+
+        event.getDispatcher().register(literal("saraycore")
+                .then(literal("client")
+                        .then(literal("profiler")
+                                .then(literal("start")
+                                        .executes(ctx -> start(ctx.getSource(), ClientPerf.DEFAULT_SECONDS))
+                                        .then(argument("seconds",
+                                                IntegerArgumentType.integer(1, ClientPerf.MAX_SECONDS))
+                                                .executes(ctx -> start(ctx.getSource(),
+                                                        IntegerArgumentType.getInteger(ctx, "seconds")))))
+                                .then(literal("stop").executes(ctx -> stop(ctx.getSource())))
+                                .then(literal("status").executes(ctx -> status(ctx.getSource())))))
+                .then(serverUnavailable));
     }
 
     /** True when the server we are connected to negotiated SarayCore's channel. */
@@ -64,9 +73,14 @@ public final class ClientPerfCommands {
         return NetworkRegistry.hasChannel(mc.getConnection(), SarayCorePackets.PerfToggle.TYPE.id());
     }
 
+    private static int serverUnavailable(CommandSourceStack source) {
+        source.sendFailure(Component.translatable("command.saraycore.profiler.server_unavailable"));
+        return 0;
+    }
+
     private static int start(CommandSourceStack source, int seconds) {
         ClientPerf session = ClientPerf.start(seconds);
-        source.sendSuccess(() -> Component.translatable("command.saraycore.profiler.started_client",
+        source.sendSuccess(() -> Component.translatable("command.saraycore.profiler.client_started_local",
                 session.limitSeconds()), false);
         return 1;
     }

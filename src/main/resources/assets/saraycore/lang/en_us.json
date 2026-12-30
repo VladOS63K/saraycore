@@ -38,10 +38,14 @@
   "saraycore.configuration.magicNumber": "Magic Number",
   "curios.identifier.feet": "Feet",
   "gui.saraycore.dyeing_loom.material_hint": "Material (wool/string): in to grow, out when shrinking",
-  "command.saraycore.profiler.started": "SarayCore profiler started for %s s. Use /saraycore profiler stop to finish early.",
-  "command.saraycore.profiler.started_client": "SarayCore client profiler started for %s s (this server runs no SarayCore). Use /saraycore profiler stop to finish early.",
+  "command.saraycore.profiler.started": "Server profiler started for %s s. /saraycore server profiler stop finishes early.",
   "command.saraycore.profiler.already_running": "A profiler session is already running.",
   "command.saraycore.profiler.not_running": "No profiler session is running.",
   "command.saraycore.profiler.stopped": "Profiler report saved to %s",
-  "command.saraycore.profiler.status": "Profiling: %s s of %s s elapsed"
+  "command.saraycore.profiler.status": "Profiling: %s s of %s s elapsed",
+  "command.saraycore.profiler.client_started": "Client profiler started for %s s. /saraycore client profiler stop finishes early.",
+  "command.saraycore.profiler.client_started_local": "Client profiler started for %s s (this server runs no SarayCore). /saraycore client profiler stop finishes early.",
+  "command.saraycore.profiler.client_stopped": "Client profiler stopped, report written on the client.",
+  "command.saraycore.profiler.no_client_saraycore": "No connected client has SarayCore installed.",
+  "command.saraycore.profiler.server_unavailable": "This server does not run SarayCore, so there is no server-side profiler."
 }

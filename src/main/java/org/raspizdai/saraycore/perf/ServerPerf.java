@@ -212,9 +212,8 @@ public final class ServerPerf {
     }
 
     private static void notifyAutoStop(ServerPerf session, Path out) {
-        // The client half was told to record by the same command, so it has to
-        // be told the session ended too.
-        org.raspizdai.saraycore.net.SarayCorePackets.sendPerfToggle(session.server, false, 0);
+        // The client half has its own session and its own limit, so nothing is
+        // sent to clients here.
         if (session.starter == null || session.server == null) {
             return;
         }

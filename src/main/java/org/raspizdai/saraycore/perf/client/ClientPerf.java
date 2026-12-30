@@ -83,6 +83,14 @@ public final class ClientPerf {
         return limitSeconds;
     }
 
+    /** Chat feedback for the player, or nothing when no world is loaded. */
+    public static void notifyPlayer(net.minecraft.network.chat.Component message) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            mc.player.sendSystemMessage(message);
+        }
+    }
+
     /** Drops a session without writing a report (world unloaded). */
     public static void abort() {
         ClientPerf session = active;
@@ -252,12 +260,9 @@ public final class ClientPerf {
         session.tickNanos.add(System.nanoTime() - session.tickStartNanos);
         if (session.elapsedSeconds() >= session.limitSeconds) {
             Path out = stopAndReport();
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null) {
-                mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                        "SarayCore client profiler: " + session.limitSeconds + " s reached, report saved to "
-                                + (out == null ? "(failed to write)" : out.toString())));
-            }
+            notifyPlayer(net.minecraft.network.chat.Component.translatable(
+                    "command.saraycore.profiler.stopped",
+                    out == null ? "(failed to write)" : out.toAbsolutePath().toString()));
         }
     }
 }

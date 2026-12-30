@@ -1,5 +1,9 @@
 package org.raspizdai.saraycore.perf.client;
 
+import java.nio.file.Path;
+
+import net.minecraft.network.chat.Component;
+
 /**
  * Entry point the common-side payload handler uses to drive the client
  * profiler. Only ever invoked on a physical client, so a dedicated server
@@ -11,9 +15,13 @@ public final class ClientPerfBridge {
 
     public static void toggle(boolean start, int seconds) {
         if (start) {
-            ClientPerf.start(seconds);
+            ClientPerf session = ClientPerf.start(seconds);
+            ClientPerf.notifyPlayer(Component.translatable("command.saraycore.profiler.client_started",
+                    session.limitSeconds()));
         } else {
-            ClientPerf.stopAndReport();
+            Path out = ClientPerf.stopAndReport();
+            ClientPerf.notifyPlayer(Component.translatable("command.saraycore.profiler.stopped",
+                    out == null ? "?" : out.toAbsolutePath().toString()));
         }
     }
 }

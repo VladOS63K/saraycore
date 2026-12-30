@@ -38,10 +38,14 @@
   "saraycore.configuration.magicNumber": "Магическое число",
   "curios.identifier.feet": "Ноги",
   "gui.saraycore.dyeing_loom.material_hint": "Материал (шерсть/нить): на увеличение размера, обратно при уменьшении",
-  "command.saraycore.profiler.started": "Профайлер SarayCore запущен на %s с. /saraycore profiler stop — завершить раньше.",
-  "command.saraycore.profiler.started_client": "Клиентский профайлер SarayCore запущен на %s с (на этом сервере нет SarayCore). /saraycore profiler stop — завершить раньше.",
+  "command.saraycore.profiler.started": "Серверный профайлер запущен на %s с. /saraycore server profiler stop — завершить раньше.",
   "command.saraycore.profiler.already_running": "Профайлер уже запущен.",
   "command.saraycore.profiler.not_running": "Профайлер не запущен.",
   "command.saraycore.profiler.stopped": "Отчёт профайлера сохранён в %s",
-  "command.saraycore.profiler.status": "Профайлер: прошло %s с из %s с"
+  "command.saraycore.profiler.status": "Профайлер: прошло %s с из %s с",
+  "command.saraycore.profiler.client_started": "Клиентский профайлер запущен на %s с. /saraycore client profiler stop — завершить раньше.",
+  "command.saraycore.profiler.client_started_local": "Клиентский профайлер запущен на %s с (на этом сервере нет SarayCore). /saraycore client profiler stop — завершить раньше.",
+  "command.saraycore.profiler.client_stopped": "Клиентский профайлер остановлен, отчёт записан на клиенте.",
+  "command.saraycore.profiler.no_client_saraycore": "Ни у одного подключённого клиента нет SarayCore.",
+  "command.saraycore.profiler.server_unavailable": "На этом сервере нет SarayCore, серверного профайлера тут нет."
 }

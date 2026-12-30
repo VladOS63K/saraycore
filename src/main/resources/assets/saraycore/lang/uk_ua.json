@@ -38,10 +38,14 @@
   "saraycore.configuration.magicNumber": "Магічне число",
   "curios.identifier.feet": "Стопи",
   "gui.saraycore.dyeing_loom.material_hint": "Матеріал (вовна/нитка): на збільшення розміру, назад при зменшенні",
-  "command.saraycore.profiler.started": "Профайлер SarayCore запущено на %s с. /saraycore profiler stop — завершити раніше.",
-  "command.saraycore.profiler.started_client": "Клієнтський профайлер SarayCore запущено на %s с (на цьому сервері немає SarayCore). /saraycore profiler stop — завершити раніше.",
+  "command.saraycore.profiler.started": "Серверний профайлер запущено на %s с. /saraycore server profiler stop — завершити раніше.",
   "command.saraycore.profiler.already_running": "Профайлер вже запущено.",
   "command.saraycore.profiler.not_running": "Профайлер не запущено.",
   "command.saraycore.profiler.stopped": "Звіт профайлера збережено в %s",
-  "command.saraycore.profiler.status": "Профайлер: минуло %s с із %s с"
+  "command.saraycore.profiler.status": "Профайлер: минуло %s с із %s с",
+  "command.saraycore.profiler.client_started": "Клієнтський профайлер запущено на %s с. /saraycore client profiler stop — завершити раніше.",
+  "command.saraycore.profiler.client_started_local": "Клієнтський профайлер запущено на %s с (на цьому сервері немає SarayCore). /saraycore client profiler stop — завершити раніше.",
+  "command.saraycore.profiler.client_stopped": "Клієнтський профайлер зупинено, звіт записано на клієнті.",
+  "command.saraycore.profiler.no_client_saraycore": "Жоден підключений клієнт не має SarayCore.",
+  "command.saraycore.profiler.server_unavailable": "На цьому сервері немає SarayCore, серверного профайлера тут немає."
 }

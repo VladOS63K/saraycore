@@ -19,12 +19,14 @@ import org.raspizdai.saraycore.SarayCore;
 import org.raspizdai.saraycore.net.SarayCorePackets;
 
 /**
- * {@code /saraycore profiler start|stop|status} — the server-side entry point
- * of the profiler.
+ * {@code /saraycore <client|server> profiler start|stop|status}.
  *
- * <p>The command only exists on servers that run SarayCore. Starting a session
- * also asks every connected client to start its own client-side recording, so
- * one command captures both halves of a lag report.</p>
+ * <p>The two sides are addressed separately: {@code server} drives the
+ * server-side session that writes the tick/entity/sampling report, {@code
+ * client} asks the connected client(s) to record frames, client ticks and
+ * render-thread samples. {@code client} is resolved on the server and
+ * forwarded with the {@code perf_toggle} payload, so one side can start the
+ * other.</p>
  */
 @EventBusSubscriber(modid = SarayCore.MODID)
 public final class PerfCommands {
@@ -37,49 +39,56 @@ public final class PerfCommands {
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildTree() {
+        LiteralArgumentBuilder<CommandSourceStack> serverProfiler = literal("profiler")
+                .then(literal("start")
+                        .executes(ctx -> startServer(ctx.getSource(), ServerPerf.DEFAULT_SECONDS))
+                        .then(argument("seconds", IntegerArgumentType.integer(1, ServerPerf.MAX_SECONDS))
+                                .executes(ctx -> startServer(ctx.getSource(),
+                                        IntegerArgumentType.getInteger(ctx, "seconds")))))
+                .then(literal("stop").executes(ctx -> stopServer(ctx.getSource())))
+                .then(literal("status").executes(ctx -> statusServer(ctx.getSource())));
+
+        LiteralArgumentBuilder<CommandSourceStack> clientProfiler = literal("profiler")
+                .then(literal("start")
+                        .executes(ctx -> startClient(ctx.getSource(), ServerPerf.DEFAULT_SECONDS))
+                        .then(argument("seconds", IntegerArgumentType.integer(1, ServerPerf.MAX_SECONDS))
+                                .executes(ctx -> startClient(ctx.getSource(),
+                                        IntegerArgumentType.getInteger(ctx, "seconds")))))
+                .then(literal("stop").executes(ctx -> stopClient(ctx.getSource())));
+
         return literal("saraycore")
-                .then(literal("profiler")
+                .then(literal("server")
                         .requires(source -> source.hasPermission(2))
-                        .then(literal("start")
-                                .executes(ctx -> start(ctx.getSource(), ServerPerf.DEFAULT_SECONDS))
-                                .then(argument("seconds", IntegerArgumentType.integer(1, ServerPerf.MAX_SECONDS))
-                                        .executes(ctx -> start(ctx.getSource(),
-                                                IntegerArgumentType.getInteger(ctx, "seconds")))))
-                        .then(literal("stop").executes(ctx -> stop(ctx.getSource())))
-                        .then(literal("status").executes(ctx -> status(ctx.getSource()))));
+                        .then(serverProfiler))
+                .then(literal("client").then(clientProfiler));
     }
 
-    private static int start(CommandSourceStack source, int seconds) {
+    // ---- server side -------------------------------------------------------
+
+    private static int startServer(CommandSourceStack source, int seconds) {
         MinecraftServer server = source.getServer();
-        ServerPlayer player = source.getPlayer();
-        ServerPerf session = ServerPerf.start(server, seconds, player);
+        ServerPerf session = ServerPerf.start(server, seconds, source.getPlayer());
         if (session == null) {
             source.sendFailure(Component.translatable("command.saraycore.profiler.already_running"));
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("command.saraycore.profiler.started",
                 session.limitSeconds()), false);
-        // The client half records FPS/frame times and its own render-thread
-        // samples. It cannot start itself while the server owns the
-        // /saraycore command, so the server tells it to.
-        SarayCorePackets.sendPerfToggle(server, true, session.limitSeconds());
         return 1;
     }
 
-    private static int stop(CommandSourceStack source) {
-        MinecraftServer server = source.getServer();
+    private static int stopServer(CommandSourceStack source) {
         if (!ServerPerf.running()) {
             source.sendFailure(Component.translatable("command.saraycore.profiler.not_running"));
             return 0;
         }
         Path out = ServerPerf.stopAndReport();
-        SarayCorePackets.sendPerfToggle(server, false, 0);
         source.sendSuccess(() -> Component.translatable("command.saraycore.profiler.stopped",
                 out == null ? "?" : out.toAbsolutePath().toString()), false);
         return 1;
     }
 
-    private static int status(CommandSourceStack source) {
+    private static int statusServer(CommandSourceStack source) {
         ServerPerf session = ServerPerf.current();
         if (session == null) {
             source.sendSuccess(() -> Component.translatable("command.saraycore.profiler.not_running"), false);
@@ -88,6 +97,33 @@ public final class PerfCommands {
         source.sendSuccess(() -> Component.translatable("command.saraycore.profiler.status",
                 String.format(Locale.ROOT, "%.1f", session.elapsedSeconds()),
                 session.limitSeconds()), false);
+        return 1;
+    }
+
+    // ---- client side -------------------------------------------------------
+
+    private static int startClient(CommandSourceStack source, int seconds) {
+        MinecraftServer server = source.getServer();
+        ServerPlayer target = source.getPlayer();
+        int sent = SarayCorePackets.sendPerfToggle(server, target, true, seconds);
+        if (sent == 0) {
+            source.sendFailure(Component.translatable("command.saraycore.profiler.no_client_saraycore"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.saraycore.profiler.client_started",
+                seconds), false);
+        return 1;
+    }
+
+    private static int stopClient(CommandSourceStack source) {
+        MinecraftServer server = source.getServer();
+        ServerPlayer target = source.getPlayer();
+        int sent = SarayCorePackets.sendPerfToggle(server, target, false, 0);
+        if (sent == 0) {
+            source.sendFailure(Component.translatable("command.saraycore.profiler.no_client_saraycore"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.saraycore.profiler.client_stopped"), false);
         return 1;
     }
 }
