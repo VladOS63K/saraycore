@@ -49,6 +49,18 @@ public class Config {
                     "may apply to a single car. Stock uses 40.")
             .defineInRange("knuckleMaxDsPerStep", 2.0, 0.1, 40.0);
 
+    // --- Server hang guard --------------------------------------------------
+    public static final ModConfigSpec.DoubleValue HANG_GUARD_SECONDS = BUILDER
+            .comment("If one server tick runs longer than this many seconds, dump all thread",
+                    "stacks to logs/saraycore-hang-*.txt and try the leash repair. 0 disables.")
+            .defineInRange("hangGuardSeconds", 10.0, 0.0, 300.0);
+
+    public static final ModConfigSpec.BooleanValue HANG_GUARD_REPAIR = BUILDER
+            .comment("When a stalled tick is stuck in entity leash handling, clear the leash",
+                    "data of all entities so the loop can exit instead of waiting for the",
+                    "vanilla watchdog to kill the server.")
+            .define("hangGuardRepair", true);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     private static boolean validateItemName(final Object obj) {
