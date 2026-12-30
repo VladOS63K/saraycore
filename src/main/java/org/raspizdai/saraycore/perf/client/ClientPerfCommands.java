@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -20,14 +19,15 @@ import org.raspizdai.saraycore.SarayCore;
 import org.raspizdai.saraycore.net.SarayCorePackets;
 
 /**
- * Client-local fallback for {@code /saraycore client profiler start|stop|status}.
+ * Client-local {@code /saraycore client|server profiler ...}.
  *
- * <p>Only registered when the server does <em>not</em> run SarayCore: there the
- * client is the only side that can record anything, so this command drives the
- * client-side profiler directly and never talks to the server. When the server
- * does run SarayCore it owns the whole {@code /saraycore} tree (and forwards
- * {@code client} requests with a payload), so this class stays out of the way
- * and the {@code server} branch just explains why it cannot do anything.</p>
+ * <p>Registered when the server could not be confirmed to run SarayCore. If it
+ * turns out the server does run it after all (the payload channel is
+ * negotiated), every branch forwards the command to the server instead, so a
+ * wrong guess here can never hide the server-side profiler.</p>
+ *
+ * <p>When the server really has no SarayCore, {@code client} drives the
+ * client-side profiler locally and {@code server} has nothing to do.</p>
  */
 @EventBusSubscriber(modid = SarayCore.MODID, value = Dist.CLIENT)
 public final class ClientPerfCommands {
@@ -36,19 +36,16 @@ public final class ClientPerfCommands {
 
     @SubscribeEvent
     static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
-        // The dispatcher handed to this event is empty — NeoForge merges client
-        // commands into the server's tree afterwards — so the server's own
-        // commands cannot be seen here. A negotiated SarayCore payload channel
-        // is the reliable sign that the server runs the mod and owns the tree.
-        if (serverRunsSarayCore()) {
+        // The dispatcher handed to this event is empty — NeoForge merges the
+        // client commands into the server's tree afterwards — so the server's
+        // own commands cannot be inspected here. The negotiated payload channel
+        // is the only reliable signal, and even that is only trusted for the
+        // registration decision: execution re-checks and forwards.
+        boolean serverHasUs = serverRunsSarayCore();
+        SarayCore.LOGGER.info("SarayCore profiler: server negotiated our channel = {}", serverHasUs);
+        if (serverHasUs) {
             return;
         }
-        LiteralArgumentBuilder<CommandSourceStack> serverUnavailable = literal("server")
-                .then(literal("profiler")
-                        .executes(ctx -> serverUnavailable(ctx.getSource()))
-                        .then(literal("start").executes(ctx -> serverUnavailable(ctx.getSource())))
-                        .then(literal("stop").executes(ctx -> serverUnavailable(ctx.getSource())))
-                        .then(literal("status").executes(ctx -> serverUnavailable(ctx.getSource()))));
 
         event.getDispatcher().register(literal("saraycore")
                 .then(literal("client")
@@ -61,7 +58,21 @@ public final class ClientPerfCommands {
                                                         IntegerArgumentType.getInteger(ctx, "seconds")))))
                                 .then(literal("stop").executes(ctx -> stop(ctx.getSource())))
                                 .then(literal("status").executes(ctx -> status(ctx.getSource())))))
-                .then(serverUnavailable));
+                .then(literal("server")
+                        .then(literal("profiler")
+                                .executes(ctx -> serverCommand(ctx.getSource(), "saraycore server profiler status"))
+                                .then(literal("start")
+                                        .executes(ctx -> serverCommand(ctx.getSource(),
+                                                "saraycore server profiler start"))
+                                        .then(argument("seconds",
+                                                IntegerArgumentType.integer(1, ClientPerf.MAX_SECONDS))
+                                                .executes(ctx -> serverCommand(ctx.getSource(),
+                                                        "saraycore server profiler start "
+                                                                + IntegerArgumentType.getInteger(ctx, "seconds")))))
+                                .then(literal("stop").executes(ctx -> serverCommand(ctx.getSource(),
+                                        "saraycore server profiler stop")))
+                                .then(literal("status").executes(ctx -> serverCommand(ctx.getSource(),
+                                        "saraycore server profiler status"))))));
     }
 
     /** True when the server we are connected to negotiated SarayCore's channel. */
@@ -73,10 +84,17 @@ public final class ClientPerfCommands {
         return NetworkRegistry.hasChannel(mc.getConnection(), SarayCorePackets.PerfToggle.TYPE.id());
     }
 
-    private static int serverUnavailable(CommandSourceStack source) {
-        source.sendFailure(Component.translatable("command.saraycore.profiler.server_unavailable"));
-        return 0;
+    /** Hands a server-branch command back to the server it actually belongs to. */
+    private static boolean forward(String command) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return false;
+        }
+        mc.player.connection.sendCommand(command);
+        return true;
     }
+
+    // ---- client-local profiler ---------------------------------------------
 
     private static int start(CommandSourceStack source, int seconds) {
         ClientPerf session = ClientPerf.start(seconds);
@@ -106,5 +124,15 @@ public final class ClientPerfCommands {
                 String.format(Locale.ROOT, "%.1f", session.elapsedSeconds()),
                 session.limitSeconds()), false);
         return 1;
+    }
+
+    // ---- server branch ------------------------------------------------------
+
+    private static int serverCommand(CommandSourceStack source, String command) {
+        if (serverRunsSarayCore() && forward(command)) {
+            return 1;
+        }
+        source.sendFailure(Component.translatable("command.saraycore.profiler.server_unavailable"));
+        return 0;
     }
 }
